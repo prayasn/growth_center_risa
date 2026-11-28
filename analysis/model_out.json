@@ -1,0 +1,251 @@
+{
+ "downside": {
+  "table": [
+   {
+    "campaign": "College Partnerships",
+    "spend25": 31000,
+    "vis25": 385,
+    "cpv25": 81,
+    "spend": 95000,
+    "vis": 603,
+    "reg": 704,
+    "conf": 657
+   },
+   {
+    "campaign": "Student Referrals",
+    "spend25": 19000,
+    "vis25": 275,
+    "cpv25": 69,
+    "spend": 45000,
+    "vis": 388,
+    "reg": 494,
+    "conf": 452
+   },
+   {
+    "campaign": "Campus Ambassadors",
+    "spend25": 42000,
+    "vis25": 390,
+    "cpv25": 108,
+    "spend": 55000,
+    "vis": 434,
+    "reg": 579,
+    "conf": 535
+   },
+   {
+    "campaign": "Paid Social",
+    "spend25": 93000,
+    "vis25": 340,
+    "cpv25": 274,
+    "spend": 40000,
+    "vis": 205,
+    "reg": 410,
+    "conf": 350
+   },
+   {
+    "campaign": "Creator Partners",
+    "spend25": 59000,
+    "vis25": 175,
+    "cpv25": 337,
+    "spend": 0,
+    "vis": 0,
+    "reg": 0,
+    "conf": 0
+   },
+   {
+    "campaign": "Community Groups",
+    "spend25": 16000,
+    "vis25": 165,
+    "cpv25": 97,
+    "spend": 25000,
+    "vis": 197,
+    "reg": 239,
+    "conf": 221
+   },
+   {
+    "campaign": "Organic Search",
+    "spend25": 14000,
+    "vis25": 195,
+    "cpv25": 72,
+    "spend": 20000,
+    "vis": 225,
+    "reg": 288,
+    "conf": 260
+   }
+  ],
+  "campaign_visitors": 2052,
+  "registrations": 2714,
+  "confirmed": 2475,
+  "showup_lift": 0,
+  "gate": 0,
+  "walkins": 125,
+  "total": 2177,
+  "spend": 300000,
+  "cost_per_visitor": 138
+ },
+ "base": {
+  "table": [
+   {
+    "campaign": "College Partnerships",
+    "spend25": 31000,
+    "vis25": 385,
+    "cpv25": 81,
+    "spend": 95000,
+    "vis": 754,
+    "reg": 881,
+    "conf": 822
+   },
+   {
+    "campaign": "Student Referrals",
+    "spend25": 19000,
+    "vis25": 275,
+    "cpv25": 69,
+    "spend": 45000,
+    "vis": 461,
+    "reg": 587,
+    "conf": 537
+   },
+   {
+    "campaign": "Campus Ambassadors",
+    "spend25": 42000,
+    "vis25": 390,
+    "cpv25": 108,
+    "spend": 55000,
+    "vis": 458,
+    "reg": 611,
+    "conf": 564
+   },
+   {
+    "campaign": "Paid Social",
+    "spend25": 93000,
+    "vis25": 340,
+    "cpv25": 274,
+    "spend": 40000,
+    "vis": 205,
+    "reg": 410,
+    "conf": 350
+   },
+   {
+    "campaign": "Creator Partners",
+    "spend25": 59000,
+    "vis25": 175,
+    "cpv25": 337,
+    "spend": 0,
+    "vis": 0,
+    "reg": 0,
+    "conf": 0
+   },
+   {
+    "campaign": "Community Groups",
+    "spend25": 16000,
+    "vis25": 165,
+    "cpv25": 97,
+    "spend": 25000,
+    "vis": 216,
+    "reg": 261,
+    "conf": 242
+   },
+   {
+    "campaign": "Organic Search",
+    "spend25": 14000,
+    "vis25": 195,
+    "cpv25": 72,
+    "spend": 20000,
+    "vis": 242,
+    "reg": 310,
+    "conf": 279
+   }
+  ],
+  "campaign_visitors": 2336,
+  "registrations": 3060,
+  "confirmed": 2794,
+  "showup_lift": 112,
+  "gate": 30,
+  "walkins": 125,
+  "total": 2603,
+  "spend": 300000,
+  "cost_per_visitor": 115
+ },
+ "stretch": {
+  "table": [
+   {
+    "campaign": "College Partnerships",
+    "spend25": 31000,
+    "vis25": 385,
+    "cpv25": 81,
+    "spend": 95000,
+    "vis": 943,
+    "reg": 1102,
+    "conf": 1029
+   },
+   {
+    "campaign": "Student Referrals",
+    "spend25": 19000,
+    "vis25": 275,
+    "cpv25": 69,
+    "spend": 45000,
+    "vis": 548,
+    "reg": 698,
+    "conf": 638
+   },
+   {
+    "campaign": "Campus Ambassadors",
+    "spend25": 42000,
+    "vis25": 390,
+    "cpv25": 108,
+    "spend": 55000,
+    "vis": 484,
+    "reg": 645,
+    "conf": 596
+   },
+   {
+    "campaign": "Paid Social",
+    "spend25": 93000,
+    "vis25": 340,
+    "cpv25": 274,
+    "spend": 40000,
+    "vis": 205,
+    "reg": 410,
+    "conf": 350
+   },
+   {
+    "campaign": "Creator Partners",
+    "spend25": 59000,
+    "vis25": 175,
+    "cpv25": 337,
+    "spend": 0,
+    "vis": 0,
+    "reg": 0,
+    "conf": 0
+   },
+   {
+    "campaign": "Community Groups",
+    "spend25": 16000,
+    "vis25": 165,
+    "cpv25": 97,
+    "spend": 25000,
+    "vis": 236,
+    "reg": 286,
+    "conf": 264
+   },
+   {
+    "campaign": "Organic Search",
+    "spend25": 14000,
+    "vis25": 195,
+    "cpv25": 72,
+    "spend": 20000,
+    "vis": 259,
+    "reg": 333,
+    "conf": 299
+   }
+  ],
+  "campaign_visitors": 2675,
+  "registrations": 3474,
+  "confirmed": 3176,
+  "showup_lift": 254,
+  "gate": 60,
+  "walkins": 188,
+  "total": 3177,
+  "spend": 300000,
+  "cost_per_visitor": 94
+ }
+}
