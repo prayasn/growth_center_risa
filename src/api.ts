@@ -1,7 +1,7 @@
 async function call(path: string, init?: RequestInit) {
   const r = await fetch(path, init);
   const j = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  if (!r.ok) throw new Error(j.error || (r.status === 504 ? 'The server took too long to answer (timeout). Please try again; if it repeats, ask a narrower question.' : `HTTP ${r.status}`));
   return j;
 }
 const post = (path: string, body: any) => call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });

@@ -3273,7 +3273,7 @@ DATA YOU WORK ON (live, from the app's database; it may have been edited since y
 NOT IN THE DATA (say so plainly if asked): ticket prices or revenue, demographics (age, gender, college or city of a person), per-college or per-ambassador breakdowns, creative or ad-level results, sponsor money, survey or satisfaction data, causal uplift of any campaign (only associations), anything about future editions except the planner's assumption-based model.
 
 HOW TO ANSWER
-1. Get every number from a tool. Never estimate from memory or general marketing knowledge. Use calculate for every ratio, difference or percentage you state.
+1. Get every number from a tool. Never estimate from memory or general marketing knowledge. Tools already return rates, shares and costs; use calculate only for a number no tool gives you. Ask for all the tools you need in the same step (several calls at once) and answer within 3 tool rounds.
 2. Say which date the numbers are for, and name the source (for example: "campaign performance, as of 2025-04-20").
 3. Separate evidence from assumption. Measured numbers are evidence. Projections, planner outputs, elasticities, targets and settings are assumptions or plans; label them so. Associations are not causes.
 4. If the data cannot answer, say so, say what is missing, and offer the closest answer the data supports. Do not guess. If a tool returns an error about a missing column, treat that as "not in the data".
@@ -3304,22 +3304,37 @@ var TRANSIENT = /* @__PURE__ */ new Set([500, 502, 503, 504]);
 function geminiLLM(apiKey, model) {
   let pinned = null;
   return {
-    async generate({ system, contents, tools }) {
+    async generate({ system, contents, tools, final, deadline }) {
       const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
       const tried = [];
+      const left = () => deadline ? deadline - Date.now() : 5e4;
       for (const m of models) {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: system }] },
-              contents,
-              tools: [{ functionDeclarations: tools.map((t) => t.parameters ? t : { name: t.name, description: t.description }) }],
-              toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-              generationConfig: { temperature: 0.2 }
-            })
-          });
+        let thinking = true;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (left() < 4e3) throw new Error("TIME_UP");
+          const thinkingConfig = /2\.5/.test(m) ? { thinkingBudget: 512 } : { thinkingLevel: "low" };
+          const ctrl = new AbortController();
+          const timer2 = setTimeout(() => ctrl.abort(), Math.max(3e3, left() - 2e3));
+          let r;
+          try {
+            r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+              method: "POST",
+              signal: ctrl.signal,
+              headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: system }] },
+                contents,
+                tools: [{ functionDeclarations: tools.map((t) => t.parameters ? t : { name: t.name, description: t.description }) }],
+                toolConfig: { functionCallingConfig: { mode: final ? "NONE" : "AUTO" } },
+                generationConfig: { temperature: 0.2, ...thinking ? { thinkingConfig } : {} }
+              })
+            });
+          } catch (e) {
+            clearTimeout(timer2);
+            if (e?.name === "AbortError") throw new Error("TIME_UP");
+            throw e;
+          }
+          clearTimeout(timer2);
           const j = await r.json().catch(() => ({}));
           if (r.ok) {
             const cand = j?.candidates?.[0];
@@ -3329,9 +3344,14 @@ function geminiLLM(apiKey, model) {
             return { parts: cand.content.parts, raw: { role: "model", ...cand.content }, model: m };
           }
           const msg = String(j?.error?.message || "");
+          if (r.status === 400 && thinking && /think/i.test(msg)) {
+            thinking = false;
+            attempt--;
+            continue;
+          }
           if (TRANSIENT.has(r.status)) {
             tried.push(`${m} busy`);
-            if (attempt < 1) {
+            if (attempt < 1 && left() > 12e3) {
               await sleep(1500);
               continue;
             }
@@ -3351,19 +3371,29 @@ function geminiLLM(apiKey, model) {
     }
   };
 }
-async function chat(history, message, llm, preloaded) {
+async function chat(history, message, llm, preloaded, budgetMs = 5e4) {
+  const started = Date.now();
+  const deadline = started + budgetMs;
   const P = preloaded || await loadPrepared();
   const contents = history.slice(-12).map((t) => ({ role: t.role, parts: [{ text: t.text }] }));
   contents.push({ role: "user", parts: [{ text: message }] });
   const actions = [];
   const trace = [];
-  for (let step = 0; step < 8; step++) {
-    const res = await llm.generate({ system: systemPrompt(P), contents, tools: TOOLS });
+  const system = systemPrompt(P);
+  for (let step = 0; step < 6; step++) {
+    const final = step === 5 || Date.now() - started > budgetMs * 0.6;
+    let res;
+    try {
+      res = await llm.generate({ system, contents, tools: TOOLS, final, deadline });
+    } catch (e) {
+      if (e.message !== "TIME_UP") throw e;
+      return { reply: trace.length ? `I ran out of time before finishing (the free Gemini model was slow). I checked: ${[...new Set(trace.map((t) => t.tool))].join(", ")}. Please ask again, or ask a narrower question.` : "The free Gemini model is responding slowly right now. Please ask again in a moment.", actions, trace, timed_out: true };
+    }
     const calls = res.parts.filter((p) => p.functionCall);
     contents.push(res.raw || { role: "model", parts: res.parts });
     if (!calls.length) {
       const text = res.parts.filter((p) => p.text && !p.thought).map((p) => p.text).join("").trim();
-      return { reply: text || "I could not produce an answer.", actions, trace };
+      return { reply: text || "I could not produce an answer.", actions, trace, model: res.model, ms: Date.now() - started };
     }
     const responses = calls.map((c) => {
       let out;

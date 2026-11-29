@@ -6,7 +6,7 @@
     "dev": "tsx dev/server.mts",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "tsx tests/engine.test.ts && tsx tests/api.test.mts && tsx tests/gemini.test.mts && tsx tests/gemini_busy.test.mts",
+    "test": "tsx tests/engine.test.ts && tsx tests/api.test.mts && tsx tests/gemini.test.mts && tsx tests/gemini_busy.test.mts && tsx tests/gemini_slow.test.mts",
     "local-db": "tsx dev/local-db.ts",
     "build:api": "node scripts/build-api.mjs"
   },

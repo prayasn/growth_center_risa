@@ -8,7 +8,7 @@ import { calculate } from '../lib/calc';
 
 export interface ChatTurn { role: 'user' | 'model'; text: string }
 export interface ProposedAction { id: string; kind: 'create_task' | 'update_campaign' | 'update_task'; summary: string; reason?: string; mutation: any }
-export interface LLM { generate(req: { system: string; contents: any[]; tools: any[] }): Promise<{ parts: any[]; raw?: any; model?: string }> }
+export interface LLM { generate(req: { system: string; contents: any[]; tools: any[]; final?: boolean; deadline?: number }): Promise<{ parts: any[]; raw?: any; model?: string }> }
 
 const S = (type: string, description?: string, extra: any = {}) => ({ type, ...(description ? { description } : {}), ...extra });
 const OBJ = (properties: Record<string, any>, required: string[] = []) => (Object.keys(properties).length ? { type: 'OBJECT', properties, ...(required.length ? { required } : {}) } : undefined);
@@ -127,7 +127,7 @@ DATA YOU WORK ON (live, from the app's database; it may have been edited since y
 NOT IN THE DATA (say so plainly if asked): ticket prices or revenue, demographics (age, gender, college or city of a person), per-college or per-ambassador breakdowns, creative or ad-level results, sponsor money, survey or satisfaction data, causal uplift of any campaign (only associations), anything about future editions except the planner's assumption-based model.
 
 HOW TO ANSWER
-1. Get every number from a tool. Never estimate from memory or general marketing knowledge. Use calculate for every ratio, difference or percentage you state.
+1. Get every number from a tool. Never estimate from memory or general marketing knowledge. Tools already return rates, shares and costs; use calculate only for a number no tool gives you. Ask for all the tools you need in the same step (several calls at once) and answer within 3 tool rounds.
 2. Say which date the numbers are for, and name the source (for example: "campaign performance, as of 2025-04-20").
 3. Separate evidence from assumption. Measured numbers are evidence. Projections, planner outputs, elasticities, targets and settings are assumptions or plans; label them so. Associations are not causes.
 4. If the data cannot answer, say so, say what is missing, and offer the closest answer the data supports. Do not guess. If a tool returns an error about a missing column, treat that as "not in the data".
@@ -169,17 +169,27 @@ const TRANSIENT = new Set([500, 502, 503, 504]);
 export function geminiLLM(apiKey: string, model?: string): LLM {
   let pinned: string | null = null;
   return {
-    async generate({ system, contents, tools }) {
+    async generate({ system, contents, tools, final, deadline }) {
       const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
       const tried: string[] = [];
+      const left = () => (deadline ? deadline - Date.now() : 50000);
       for (const m of models) {
-        for (let attempt = 0; attempt < 2; attempt++) {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-            method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
-            body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents,
-              tools: [{ functionDeclarations: tools.map(t => (t.parameters ? t : { name: t.name, description: t.description })) }],
-              toolConfig: { functionCallingConfig: { mode: 'AUTO' } }, generationConfig: { temperature: 0.2 } }),
-          });
+        let thinking = true;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (left() < 4000) throw new Error('TIME_UP');
+          const thinkingConfig = /2\.5/.test(m) ? { thinkingBudget: 512 } : { thinkingLevel: 'low' };
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), Math.max(3000, left() - 2000));
+          let r: Response;
+          try {
+            r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+              method: 'POST', signal: ctrl.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+              body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents,
+                tools: [{ functionDeclarations: tools.map(t => (t.parameters ? t : { name: t.name, description: t.description })) }],
+                toolConfig: { functionCallingConfig: { mode: final ? 'NONE' : 'AUTO' } },
+                generationConfig: { temperature: 0.2, ...(thinking ? { thinkingConfig } : {}) } }),
+            });
+          } catch (e: any) { clearTimeout(timer); if (e?.name === 'AbortError') throw new Error('TIME_UP'); throw e; }
+          clearTimeout(timer);
           const j: any = await r.json().catch(() => ({}));
           if (r.ok) {
             const cand = j?.candidates?.[0];
@@ -188,9 +198,10 @@ export function geminiLLM(apiKey: string, model?: string): LLM {
             return { parts: cand.content.parts, raw: { role: 'model', ...cand.content }, model: m };
           }
           const msg = String(j?.error?.message || '');
-          if (TRANSIENT.has(r.status)) { // overloaded: wait and retry, then try the next model
+          if (r.status === 400 && thinking && /think/i.test(msg)) { thinking = false; attempt--; continue; } // model without that thinking option
+          if (TRANSIENT.has(r.status)) { // overloaded: one quick retry, then the next model
             tried.push(`${m} busy`);
-            if (attempt < 1) { await sleep(1500); continue; }
+            if (attempt < 1 && left() > 12000) { await sleep(1500); continue; }
             break;
           }
           if (r.status === 404 || (r.status === 400 && /model|not supported|not found/i.test(msg)) || r.status === 403 || (r.status === 429 && /limit: 0|free_tier/i.test(msg))) { tried.push(`${m}: ${msg.slice(0, 80) || r.status}`); break; }
@@ -205,19 +216,28 @@ export function geminiLLM(apiKey: string, model?: string): LLM {
   };
 }
 
-export async function chat(history: ChatTurn[], message: string, llm: LLM, preloaded?: Prepared) {
+export async function chat(history: ChatTurn[], message: string, llm: LLM, preloaded?: Prepared, budgetMs = 50000) {
+  const started = Date.now(); const deadline = started + budgetMs;
   const P = preloaded || await loadPrepared();
   const contents: any[] = history.slice(-12).map(t => ({ role: t.role, parts: [{ text: t.text }] }));
   contents.push({ role: 'user', parts: [{ text: message }] });
   const actions: ProposedAction[] = [];
   const trace: { tool: string; args: any; ok: boolean }[] = [];
-  for (let step = 0; step < 8; step++) {
-    const res = await llm.generate({ system: systemPrompt(P), contents, tools: TOOLS });
+  const system = systemPrompt(P);
+  for (let step = 0; step < 6; step++) {
+    // Running out of time or steps: ask for the final answer from what has been gathered.
+    const final = step === 5 || Date.now() - started > budgetMs * 0.6;
+    let res;
+    try { res = await llm.generate({ system, contents, tools: TOOLS, final, deadline }); }
+    catch (e: any) {
+      if (e.message !== 'TIME_UP') throw e;
+      return { reply: trace.length ? `I ran out of time before finishing (the free Gemini model was slow). I checked: ${[...new Set(trace.map(t => t.tool))].join(', ')}. Please ask again, or ask a narrower question.` : 'The free Gemini model is responding slowly right now. Please ask again in a moment.', actions, trace, timed_out: true };
+    }
     const calls = res.parts.filter(p => p.functionCall);
     contents.push(res.raw || { role: 'model', parts: res.parts });
     if (!calls.length) {
       const text = res.parts.filter(p => p.text && !p.thought).map(p => p.text).join('').trim();
-      return { reply: text || 'I could not produce an answer.', actions, trace };
+      return { reply: text || 'I could not produce an answer.', actions, trace, model: res.model, ms: Date.now() - started };
     }
     const responses = calls.map(c => {
       let out: any;
