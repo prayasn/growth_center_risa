@@ -1,5 +1,7 @@
 # CampusFest Growth Center
 
+**Live app:** https://growth-center-risa-brown.vercel.app
+
 **Challenge A: Attendee growth.** This is the command center a festival growth team would use to run, monitor and adjust its attendee campaign:
 
 - **Analytics dashboard:** measure and diagnose performance.
@@ -174,7 +176,7 @@ The 2025 figures come from the provided Attendee Dataset (synthetic). Public sou
 
 ## 5. The AI copilot
 
-**Model:** Gemini via the Google AI Studio API (free tier).
+**Model:** Gemini via the Google AI Studio API (free tier). The deployment uses `gemini-3.6-flash`, falling back to `gemini-3.5-flash`.
 - If `GEMINI_MODEL` is unset, it uses the `gemini-flash-latest` alias.
 - If that fails, it falls back to the Flash models the key can access (read from the models list), then to `gemini-2.5-flash`.
 - Thought signatures are passed back unchanged, as Gemini 3+ requires for function calling.
@@ -223,7 +225,9 @@ npm test               # engine parity, API integration, Gemini payload tests
 3. **Vercel** → *Add New Project* → import this GitHub repo. Leave the framework as "Other"; `vercel.json` sets build and output. Add environment variables:
    - `DATABASE_URL`: the Supabase pooler URI
    - `GEMINI_API_KEY`: the AI Studio key
-   - `GEMINI_MODEL` (optional): for example `gemini-2.5-flash`
+   - `GEMINI_MODEL`: one model or a comma-separated list, used in that order. The live deployment uses `gemini-3.6-flash,gemini-3.5-flash`.
+     - To pick yours, open `/api/status?copilot=1`. It pings each Flash model your key can use and shows which ones answer and how fast.
+     - On the free tier, the newest models often don't answer at all.
 4. Deploy, open the site, and click **Load original data**. The app creates its own tables on first run, so no SQL editor is needed.
 
 `api/*.js` are pre-bundled from `functions/`, `server/` and `lib/`. Run `npm run build:api` after changing server code.
@@ -255,7 +259,11 @@ Nothing was copied from templates. The counting rules follow the dataset's read-
 ## 8. Known limitations
 
 - **No login:** anyone with the link can edit (it is a demo). Settings → Reset restores the original data, and every change is logged.
-- **Copilot tests:** they use a scripted stand-in plus payload checks. The live Gemini behaviour was only checked after deploy. Free-tier rate limits can slow answers; the app shows a clear message.
+- **Free-tier Gemini:** the copilot answers within a 50-second budget to stay inside Vercel's 60-second limit.
+  - It keeps thinking short and asks for its tools in as few rounds as possible.
+  - If a model is busy, it retries once and then moves to the next model.
+  - If time runs out, it says so plainly rather than failing.
+  - Free-tier availability changes; `/api/status?copilot=1` shows which models currently answer.
 - **Projection:** a trailing-rate projection; it under-predicts late surges (see §3).
 - **Associations:** engagement signals vs show-up are associations; the show-up program needs its holdout test to prove an effect.
 - **Planner:** its elasticities are assumptions anchored on one measured channel.
