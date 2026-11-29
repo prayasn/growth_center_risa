@@ -3363,7 +3363,7 @@ HOW TO ANSWER
 
 ${briefing(P)}`;
 }
-async function candidateModels(apiKey, preferred) {
+async function candidateModels(apiKey, preferred, includeLite = false) {
   const list = [];
   if (preferred) {
     const own = preferred.split(",").map((x) => x.trim()).filter(Boolean);
@@ -3375,7 +3375,7 @@ async function candidateModels(apiKey, preferred) {
   try {
     const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": apiKey } });
     const j = await r.json();
-    const flash = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m) => String(m.name).replace("models/", "")).filter((n) => /flash/.test(n) && !/(lite|image|tts|live|audio|preview|exp|embedding|transcribe|omni)/.test(n)).sort((a, b2) => b2.localeCompare(a, void 0, { numeric: true }));
+    const flash = (j.models || []).filter((m) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m) => String(m.name).replace("models/", "")).filter((n) => /flash/.test(n) && !/(image|tts|live|audio|preview|exp|embedding|transcribe|omni)/.test(n) && (includeLite || !/lite/.test(n))).sort((a, b2) => b2.localeCompare(a, void 0, { numeric: true }));
     list.push(...flash);
   } catch {
   }
@@ -3449,15 +3449,24 @@ function geminiLLM(apiKey, model) {
             }
             break;
           }
-          if (r.status === 404 || r.status === 400 && /model|not supported|not found/i.test(msg) || r.status === 403 || r.status === 429 && /limit: 0|free_tier/i.test(msg)) {
+          if (r.status === 429) {
+            tried.push(`${m} quota`);
+            if (attempt < 1 && !/quota|exhaust|limit: 0|per day|PerDay/i.test(msg) && left() > 12e3) {
+              await sleep(2e3);
+              continue;
+            }
+            break;
+          }
+          if (r.status === 404 || r.status === 400 && /model|not supported|not found/i.test(msg) || r.status === 403) {
             tried.push(`${m}: ${msg.slice(0, 80) || r.status}`);
             break;
           }
-          if (r.status === 429) throw new Error("The free Gemini quota is used up for the moment (rate limit). Wait a minute and ask again.");
           throw new Error(`Gemini error ${r.status}: ${msg || "unknown"}`);
         }
       }
-      if (tried.length && tried.every((t) => t.endsWith("busy")))
+      if (tried.length && tried.every((t) => t.endsWith("quota")))
+        throw new Error(`The free Gemini quota is used up for ${[...new Set(tried.map((t) => t.replace(" quota", "")))].join(", ")} (free-tier limits reset daily at 1:30 pm IST). Add more models to GEMINI_MODEL, or enable billing on the Google AI Studio key.`);
+      if (tried.length && tried.every((t) => t.endsWith("busy") || t.endsWith("quota")))
         throw new Error(`Google's Gemini models are overloaded right now (tried ${[...new Set(tried.map((t) => t.replace(" busy", "")))].join(", ")}). This is on Google's side; please ask again in a minute.`);
       throw new Error(`No usable Gemini model for this API key (${tried.join("; ")}). Set GEMINI_MODEL to a model listed in Google AI Studio.`);
     }
@@ -3614,11 +3623,11 @@ async function status() {
 
 // server/chatHandler.ts
 init_copilot();
-async function copilotPing() {
+async function copilotPing(all = false) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { status: 200, body: { configured: false } };
   const { candidateModels: candidateModels2 } = await Promise.resolve().then(() => (init_copilot(), copilot_exports));
-  const models = (await candidateModels2(key, process.env.GEMINI_MODEL)).slice(0, 5);
+  const models = all ? (await candidateModels2(key, void 0, true)).filter((m) => m !== "gemini-flash-latest").slice(0, 10) : await candidateModels2(key, process.env.GEMINI_MODEL);
   const results = await Promise.all(models.map(async (m) => {
     const t0 = Date.now();
     const ctrl = new AbortController();
@@ -3642,4 +3651,4 @@ async function copilotPing() {
 }
 
 // functions/status.ts
-var status_default = wrap((q) => q?.copilot ? copilotPing() : status(), "GET");
+var status_default = wrap((q) => q?.copilot ? copilotPing(q.copilot === "all") : status(), "GET");

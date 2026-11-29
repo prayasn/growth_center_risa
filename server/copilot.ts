@@ -169,7 +169,7 @@ ${briefing(P)}`;
 // Model choice: GEMINI_MODEL if set; otherwise the "latest Flash" alias, then whatever Flash
 // models this API key can use (from the models list), then gemini-2.5-flash.
 let modelCache: string | null = null;
-export async function candidateModels(apiKey: string, preferred?: string): Promise<string[]> {
+export async function candidateModels(apiKey: string, preferred?: string, includeLite = false): Promise<string[]> {
   const list: string[] = [];
   // GEMINI_MODEL may hold one model or a comma-separated list; when set, only those are used.
   if (preferred) { const own = preferred.split(',').map(x => x.trim()).filter(Boolean); if (modelCache && own.includes(modelCache)) own.unshift(modelCache); return own.filter((m, i, a) => a.indexOf(m) === i); }
@@ -181,7 +181,7 @@ export async function candidateModels(apiKey: string, preferred?: string): Promi
     const flash = (j.models || [])
       .filter((m: any) => (m.supportedGenerationMethods || []).includes('generateContent'))
       .map((m: any) => String(m.name).replace('models/', ''))
-      .filter((n: string) => /flash/.test(n) && !/(lite|image|tts|live|audio|preview|exp|embedding|transcribe|omni)/.test(n))
+      .filter((n: string) => /flash/.test(n) && !/(image|tts|live|audio|preview|exp|embedding|transcribe|omni)/.test(n) && (includeLite || !/lite/.test(n)))
       .sort((a: string, b: string) => b.localeCompare(a, undefined, { numeric: true }));
     list.push(...flash);
   } catch { /* listing is optional */ }
@@ -241,12 +241,18 @@ export function geminiLLM(apiKey: string, model?: string): LLM & { log: any[] } 
             if (attempt < 1 && left() > 12000) { await sleep(1500); continue; }
             break;
           }
-          if (r.status === 404 || (r.status === 400 && /model|not supported|not found/i.test(msg)) || r.status === 403 || (r.status === 429 && /limit: 0|free_tier/i.test(msg))) { tried.push(`${m}: ${msg.slice(0, 80) || r.status}`); break; }
-          if (r.status === 429) throw new Error('The free Gemini quota is used up for the moment (rate limit). Wait a minute and ask again.');
+          if (r.status === 429) { // each model has its own free quota: move on to the next model
+            tried.push(`${m} quota`);
+            if (attempt < 1 && !/quota|exhaust|limit: 0|per day|PerDay/i.test(msg) && left() > 12000) { await sleep(2000); continue; } // per-minute burst: one retry
+            break;
+          }
+          if (r.status === 404 || (r.status === 400 && /model|not supported|not found/i.test(msg)) || r.status === 403) { tried.push(`${m}: ${msg.slice(0, 80) || r.status}`); break; }
           throw new Error(`Gemini error ${r.status}: ${msg || 'unknown'}`);
         }
       }
-      if (tried.length && tried.every(t => t.endsWith('busy')))
+      if (tried.length && tried.every(t => t.endsWith('quota')))
+        throw new Error(`The free Gemini quota is used up for ${[...new Set(tried.map(t => t.replace(' quota', '')))].join(', ')} (free-tier limits reset daily at 1:30 pm IST). Add more models to GEMINI_MODEL, or enable billing on the Google AI Studio key.`);
+      if (tried.length && tried.every(t => t.endsWith('busy') || t.endsWith('quota')))
         throw new Error(`Google's Gemini models are overloaded right now (tried ${[...new Set(tried.map(t => t.replace(' busy', '')))].join(', ')}). This is on Google's side; please ask again in a minute.`);
       throw new Error(`No usable Gemini model for this API key (${tried.join('; ')}). Set GEMINI_MODEL to a model listed in Google AI Studio.`);
     },

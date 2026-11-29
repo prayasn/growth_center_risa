@@ -12,11 +12,11 @@ export async function chatHandler(body: any): Promise<Res> {
 }
 
 // GET /api/status?copilot=1 → pings the candidate Gemini models with a one-word prompt and reports status and speed.
-export async function copilotPing(): Promise<Res> {
+export async function copilotPing(all = false): Promise<Res> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { status: 200, body: { configured: false } };
   const { candidateModels } = await import('./copilot');
-  const models = (await candidateModels(key, process.env.GEMINI_MODEL)).slice(0, 5);
+  const models = all ? (await candidateModels(key, undefined, true)).filter(m => m !== 'gemini-flash-latest').slice(0, 10) : await candidateModels(key, process.env.GEMINI_MODEL);
   const results = await Promise.all(models.map(async m => {
     const t0 = Date.now(); const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 20000);
     try {
