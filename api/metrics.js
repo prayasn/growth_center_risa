@@ -2532,6 +2532,22 @@ function weekly(P, asOf, campaignId) {
 }
 function flags(P, asOf) {
   const st = P.settings;
+  const evEnd = eventEndDate(P);
+  if (evEnd && asOf >= evEnd) {
+    const C = byCampaign(P, asOf);
+    const spend = C.reduce((a, c) => a + c.spend_inr, 0), vis = C.reduce((a, c) => a + c.verified_visitors, 0);
+    const avg = vis ? spend / vis : null;
+    return C.map((c) => {
+      const cpv = c.verified_visitors ? c.spend_inr / c.verified_visitors : Infinity;
+      let rec = "HOLD";
+      let reason = "No spend or visitors.";
+      if (avg && c.spend_inr > 0) {
+        rec = cpv <= avg ? "SCALE" : cpv <= st.stop_multiplier * avg ? "CHANGE" : "STOP";
+        reason = `Post-event review: \u20B9${isFinite(cpv) ? Math.round(cpv) : "\u221E"} per verified visitor vs campaign average \u20B9${Math.round(avg)} (show-up ${c.showup_pct}%).`;
+      }
+      return { campaign_id: c.campaign_id, campaign_name: c.campaign_name, recommendation: rec, reason, last_week: null };
+    });
+  }
   return weekly(P, asOf).map((cw) => {
     const c = P.campaigns.find((x) => x.campaign_id === cw.campaign_id);
     const active = cw.weeks.filter((w) => w.complete && w.window_spend_inr > 0);

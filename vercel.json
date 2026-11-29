@@ -2,8 +2,26 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/*.js": {
+    "api/status.js": {
       "maxDuration": 60
+    },
+    "api/setup.js": {
+      "maxDuration": 60
+    },
+    "api/metrics.js": {
+      "maxDuration": 60
+    },
+    "api/mutate.js": {
+      "maxDuration": 60
+    },
+    "api/rows.js": {
+      "maxDuration": 60
+    },
+    "api/plan.js": {
+      "maxDuration": 60
+    },
+    "api/chat.js": {
+      "maxDuration": 120
     }
   },
   "rewrites": [

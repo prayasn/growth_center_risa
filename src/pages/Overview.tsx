@@ -58,7 +58,7 @@ export default function Overview({ ctx }: { ctx: Ctx }) {
       </div>
 
       <div className="grid2">
-        <Card title="This week's calls" right={<button className="link" onClick={() => go('decide')}>Details →</button>} note={`Rule: ${data.settings.window_weeks}-week rolling cost per registration vs target. Scale ≤ 1×, change ≤ ${data.settings.stop_multiplier}×, stop above for ${data.settings.consecutive_stop_weeks} weeks.`}>
+        <Card title="This week's calls" right={<button className="link" onClick={() => go('decide')}>Details →</button>} note={data.flags[0]?.reason?.startsWith('Post-event') ? 'After the event, each campaign is judged on its season cost per verified visitor against the campaign average (scale ≤ 1×, change ≤ 1.5×, stop above). Pick an earlier date to see the in-season weekly calls.' : `Rule: ${data.settings.window_weeks}-week rolling cost per registration vs target. Scale ≤ 1×, change ≤ ${data.settings.stop_multiplier}×, stop above for ${data.settings.consecutive_stop_weeks} weeks.`}>
           <table className="t"><tbody>
             {data.flags.map((f: any) => (<tr key={f.campaign_id}><td><b>{f.campaign_name}</b></td><td><Call rec={f.recommendation} /></td><td className="muted small">{f.reason}</td></tr>))}
           </tbody></table>

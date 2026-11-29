@@ -251,6 +251,23 @@ export function weekly(P: Prepared, asOf: string, campaignId?: string) {
 
 export function flags(P: Prepared, asOf: string) {
   const st = P.settings;
+  // After the event, the question is no longer "is this week's spend working" but "did this channel
+  // deliver visitors efficiently": judge season cost per verified visitor against the average.
+  const evEnd = eventEndDate(P);
+  if (evEnd && asOf >= evEnd) {
+    const C = byCampaign(P, asOf);
+    const spend = C.reduce((a, c) => a + c.spend_inr, 0), vis = C.reduce((a, c) => a + c.verified_visitors, 0);
+    const avg = vis ? spend / vis : null;
+    return C.map(c => {
+      const cpv = c.verified_visitors ? c.spend_inr / c.verified_visitors : Infinity;
+      let rec: 'SCALE' | 'CHANGE' | 'STOP' | 'HOLD' = 'HOLD'; let reason = 'No spend or visitors.';
+      if (avg && c.spend_inr > 0) {
+        rec = cpv <= avg ? 'SCALE' : cpv <= st.stop_multiplier * avg ? 'CHANGE' : 'STOP';
+        reason = `Post-event review: ₹${isFinite(cpv) ? Math.round(cpv) : '∞'} per verified visitor vs campaign average ₹${Math.round(avg)} (show-up ${c.showup_pct}%).`;
+      }
+      return { campaign_id: c.campaign_id, campaign_name: c.campaign_name, recommendation: rec, reason, last_week: null as any };
+    });
+  }
   return weekly(P, asOf).map(cw => {
     const c = P.campaigns.find(x => x.campaign_id === cw.campaign_id)!;
     const active = cw.weeks.filter(w => w.complete && w.window_spend_inr > 0);

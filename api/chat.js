@@ -2567,6 +2567,22 @@ function weekly(P, asOf, campaignId) {
 }
 function flags(P, asOf) {
   const st = P.settings;
+  const evEnd = eventEndDate(P);
+  if (evEnd && asOf >= evEnd) {
+    const C = byCampaign(P, asOf);
+    const spend = C.reduce((a, c) => a + c.spend_inr, 0), vis = C.reduce((a, c) => a + c.verified_visitors, 0);
+    const avg = vis ? spend / vis : null;
+    return C.map((c) => {
+      const cpv = c.verified_visitors ? c.spend_inr / c.verified_visitors : Infinity;
+      let rec = "HOLD";
+      let reason = "No spend or visitors.";
+      if (avg && c.spend_inr > 0) {
+        rec = cpv <= avg ? "SCALE" : cpv <= st.stop_multiplier * avg ? "CHANGE" : "STOP";
+        reason = `Post-event review: \u20B9${isFinite(cpv) ? Math.round(cpv) : "\u221E"} per verified visitor vs campaign average \u20B9${Math.round(avg)} (show-up ${c.showup_pct}%).`;
+      }
+      return { campaign_id: c.campaign_id, campaign_name: c.campaign_name, recommendation: rec, reason, last_week: null };
+    });
+  }
   return weekly(P, asOf).map((cw) => {
     const c = P.campaigns.find((x) => x.campaign_id === cw.campaign_id);
     const active = cw.weeks.filter((w) => w.complete && w.window_spend_inr > 0);
@@ -3281,6 +3297,27 @@ function runTool(P, name, args, actions) {
       return { error: `Unknown tool ${name}` };
   }
 }
+function briefing(P) {
+  const d = defaultAsOf(P);
+  const T = totals(P, d), C = byCampaign(P, d), F = flags(P, d), D = diagnose(P, d), PJ = projection(P, d);
+  const t = T.target;
+  const lines = [
+    `LIVE BRIEFING (computed now from the database, as of ${d}; for other dates or details use the tools)`,
+    `Totals: identified ${T.identified_external_people}, registered ${T.registered_external_people}, confirmed ${T.confirmed_external_people}, verified visitors ${T.verified_external_visitors} (${T.visitors_from_campaigns} via campaigns + ${T.walk_in_or_unattributed_visitors} walk-ins), spend \u20B9${T.marketing_spend_inr}.`,
+    t ? `Target in force (${t.version}, from ${t.effective_at}): identified ${t.identified_goal}, registrations ${t.registration_goal}, visitors ${t.visitors_goal}, budget \u20B9${t.budget_inr}. Achieved: identified ${T.vs_target?.identified_pct}%, registered ${T.vs_target?.registered_pct}%, visitors ${T.vs_target?.visitors_pct}%, budget used ${T.vs_target?.budget_used_pct}%.` : "No target in force.",
+    `Registration statuses now: ${Object.entries(T.registration_status_counts).map(([k, v]) => `${k} ${v}`).join(", ")}.`,
+    `Projection/result: ${PJ.mode}, ${PJ.projected_visitors} visitors.`,
+    `Overall stage rates: identified\u2192started ${D.overall_stage_rates_pct.identified_to_started}%, started\u2192registered ${D.overall_stage_rates_pct.started_to_registered}%, registered\u2192confirmed ${D.overall_stage_rates_pct.registered_to_confirmed}%, confirmed\u2192visited ${D.overall_stage_rates_pct.confirmed_to_visited}%.`,
+    "Per campaign (spend | identified | registered | confirmed | visitors | show-up = visitors\xF7registered | \u20B9/registration | \u20B9/visitor | share of spend \u2192 share of campaign visitors | call):",
+    ...C.map((c) => `- ${c.campaign_id} ${c.campaign_name} (owner ${c.owner_name}): \u20B9${c.spend_inr} | ${c.identified_people} | ${c.registered_people} | ${c.confirmed_people} | ${c.verified_visitors} | ${c.showup_pct}% | \u20B9${c.cost_per_registration_inr} | \u20B9${c.cost_per_visitor_inr} | ${c.share_of_spend_pct}% \u2192 ${c.share_of_campaign_visitors_pct}% | ${F.find((f) => f.campaign_id === c.campaign_id)?.recommendation}`),
+    `Bottlenecks: ${D.stage_rates_by_campaign_pct.map((r) => `${r.campaign_name}: ${r.bottleneck}`).join("; ")}.`,
+    `Show-up among confirmed with vs without a signal: ${D.engagement_signals_among_confirmed.map((x) => `${x.signal} ${x.showup_with_pct ?? "\u2013"}% vs ${x.showup_without_pct ?? "\u2013"}%`).join("; ")} (associations, not causes).`,
+    `Spend saturation (\u20B9/registration first half \u2192 second half): ${D.spend_saturation_check.map((x) => `${x.campaign_name} \u20B9${x.first_half_cpr_inr}\u2192\u20B9${x.second_half_cpr_inr}`).join("; ")}.`,
+    `Gate: ${D.gate.external_people_seen_at_gate_never_verified} external people seen at the gate but never verified; peak hour ${D.gate.peak_admission_hour ? `${D.gate.peak_admission_hour.hour} (${D.gate.peak_admission_hour.admissions} admissions)` : "n/a"}.`,
+    `Open tasks: ${P.tasks.filter((x) => x.status !== "done").length}.`
+  ];
+  return lines.join("\n");
+}
 function systemPrompt(P) {
   const asOf = defaultAsOf(P);
   return `You are the Growth Analyst & Copilot inside the CampusFest Growth Center, used by the festival's growth team (goal: maximise verified unique external visitors).
@@ -3303,7 +3340,10 @@ HOW TO ANSWER
 6. Recommendations: say what to scale, change or stop, by how much, and the number behind it. Prefer the app's scale/change/stop rule (get_recommendations) and the planner for budget moves.
 7. Actions: when the user wants something done (or agrees to your suggestion), call propose_task, propose_campaign_change or propose_task_update. Then tell the user it is waiting for their confirmation in the card below. Never say it is done or saved.
 8. Follow-ups refer to the conversation so far; keep the same date and campaign unless the user changes them.
-9. Be concise: a direct answer first, then up to 5 short bullets with the numbers. Indian number formatting with \u20B9 (for example \u20B92,74,000). No tables wider than 4 columns.`;
+9. Be concise: a direct answer first, then up to 5 short bullets with the numbers. Indian number formatting with \u20B9 (for example \u20B92,74,000). No tables wider than 4 columns.
+10. Speed: if the live briefing below already answers the question for the default date, answer directly without calling tools. Call tools for other dates, weekly detail, records, plans, calculations not in the briefing, or actions.
+
+${briefing(P)}`;
 }
 async function candidateModels(apiKey, preferred) {
   const list = [];
@@ -3332,7 +3372,7 @@ function geminiLLM(apiKey, model) {
     async generate({ system, contents, tools, final, deadline }) {
       const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
       const tried = [];
-      const left = () => deadline ? deadline - Date.now() : 5e4;
+      const left = () => deadline ? deadline - Date.now() : 1e5;
       for (const m of models) {
         let thinking = true;
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -3340,7 +3380,7 @@ function geminiLLM(apiKey, model) {
           const thinkingConfig = /2\.5/.test(m) ? { thinkingBudget: 512 } : { thinkingLevel: "low" };
           const t0 = Date.now();
           const ctrl = new AbortController();
-          const timer2 = setTimeout(() => ctrl.abort(), Math.max(3e3, Math.min(pinned ? 4e4 : 22e3, left() - 2e3)));
+          const timer2 = setTimeout(() => ctrl.abort(), Math.max(3e3, Math.min(pinned ? 6e4 : 3e4, left() - 2e3)));
           let r;
           try {
             r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -3405,7 +3445,7 @@ function geminiLLM(apiKey, model) {
     }
   };
 }
-async function chat(history, message, llm, preloaded, budgetMs = 5e4) {
+async function chat(history, message, llm, preloaded, budgetMs = Number(process.env.COPILOT_BUDGET_MS) || 1e5) {
   const started = Date.now();
   const deadline = started + budgetMs;
   const P = preloaded || await loadPrepared();

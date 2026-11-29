@@ -113,6 +113,30 @@ export function runTool(P: Prepared, name: string, args: any, actions: ProposedA
   }
 }
 
+// Live briefing: headline numbers computed from the database on every request (never stored text).
+// It lets the model answer common questions in one step instead of several tool round trips.
+export function briefing(P: Prepared): string {
+  const d = defaultAsOf(P);
+  const T = totals(P, d), C = byCampaign(P, d), F = flags(P, d), D = diagnose(P, d), PJ = projection(P, d);
+  const t = T.target;
+  const lines = [
+    `LIVE BRIEFING (computed now from the database, as of ${d}; for other dates or details use the tools)`,
+    `Totals: identified ${T.identified_external_people}, registered ${T.registered_external_people}, confirmed ${T.confirmed_external_people}, verified visitors ${T.verified_external_visitors} (${T.visitors_from_campaigns} via campaigns + ${T.walk_in_or_unattributed_visitors} walk-ins), spend ₹${T.marketing_spend_inr}.`,
+    t ? `Target in force (${t.version}, from ${t.effective_at}): identified ${t.identified_goal}, registrations ${t.registration_goal}, visitors ${t.visitors_goal}, budget ₹${t.budget_inr}. Achieved: identified ${T.vs_target?.identified_pct}%, registered ${T.vs_target?.registered_pct}%, visitors ${T.vs_target?.visitors_pct}%, budget used ${T.vs_target?.budget_used_pct}%.` : 'No target in force.',
+    `Registration statuses now: ${Object.entries(T.registration_status_counts).map(([k, v]) => `${k} ${v}`).join(', ')}.`,
+    `Projection/result: ${PJ.mode}, ${PJ.projected_visitors} visitors.`,
+    `Overall stage rates: identified→started ${D.overall_stage_rates_pct.identified_to_started}%, started→registered ${D.overall_stage_rates_pct.started_to_registered}%, registered→confirmed ${D.overall_stage_rates_pct.registered_to_confirmed}%, confirmed→visited ${D.overall_stage_rates_pct.confirmed_to_visited}%.`,
+    'Per campaign (spend | identified | registered | confirmed | visitors | show-up = visitors÷registered | ₹/registration | ₹/visitor | share of spend → share of campaign visitors | call):',
+    ...C.map(c => `- ${c.campaign_id} ${c.campaign_name} (owner ${c.owner_name}): ₹${c.spend_inr} | ${c.identified_people} | ${c.registered_people} | ${c.confirmed_people} | ${c.verified_visitors} | ${c.showup_pct}% | ₹${c.cost_per_registration_inr} | ₹${c.cost_per_visitor_inr} | ${c.share_of_spend_pct}% → ${c.share_of_campaign_visitors_pct}% | ${F.find(f => f.campaign_id === c.campaign_id)?.recommendation}`),
+    `Bottlenecks: ${D.stage_rates_by_campaign_pct.map((r: any) => `${r.campaign_name}: ${r.bottleneck}`).join('; ')}.`,
+    `Show-up among confirmed with vs without a signal: ${D.engagement_signals_among_confirmed.map((x: any) => `${x.signal} ${x.showup_with_pct ?? '–'}% vs ${x.showup_without_pct ?? '–'}%`).join('; ')} (associations, not causes).`,
+    `Spend saturation (₹/registration first half → second half): ${D.spend_saturation_check.map((x: any) => `${x.campaign_name} ₹${x.first_half_cpr_inr}→₹${x.second_half_cpr_inr}`).join('; ')}.`,
+    `Gate: ${D.gate.external_people_seen_at_gate_never_verified} external people seen at the gate but never verified; peak hour ${D.gate.peak_admission_hour ? `${D.gate.peak_admission_hour.hour} (${D.gate.peak_admission_hour.admissions} admissions)` : 'n/a'}.`,
+    `Open tasks: ${P.tasks.filter(x => x.status !== 'done').length}.`,
+  ];
+  return lines.join('\n');
+}
+
 export function systemPrompt(P: Prepared): string {
   const asOf = defaultAsOf(P);
   return `You are the Growth Analyst & Copilot inside the CampusFest Growth Center, used by the festival's growth team (goal: maximise verified unique external visitors).
@@ -135,7 +159,10 @@ HOW TO ANSWER
 6. Recommendations: say what to scale, change or stop, by how much, and the number behind it. Prefer the app's scale/change/stop rule (get_recommendations) and the planner for budget moves.
 7. Actions: when the user wants something done (or agrees to your suggestion), call propose_task, propose_campaign_change or propose_task_update. Then tell the user it is waiting for their confirmation in the card below. Never say it is done or saved.
 8. Follow-ups refer to the conversation so far; keep the same date and campaign unless the user changes them.
-9. Be concise: a direct answer first, then up to 5 short bullets with the numbers. Indian number formatting with ₹ (for example ₹2,74,000). No tables wider than 4 columns.`;
+9. Be concise: a direct answer first, then up to 5 short bullets with the numbers. Indian number formatting with ₹ (for example ₹2,74,000). No tables wider than 4 columns.
+10. Speed: if the live briefing below already answers the question for the default date, answer directly without calling tools. Call tools for other dates, weekly detail, records, plans, calculations not in the briefing, or actions.
+
+${briefing(P)}`;
 }
 
 // ---------- Gemini ----------
@@ -175,14 +202,14 @@ export function geminiLLM(apiKey: string, model?: string): LLM & { log: any[] } 
     async generate({ system, contents, tools, final, deadline }) {
       const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
       const tried: string[] = [];
-      const left = () => (deadline ? deadline - Date.now() : 50000);
+      const left = () => (deadline ? deadline - Date.now() : 100000);
       for (const m of models) {
         let thinking = true;
         for (let attempt = 0; attempt < 3; attempt++) {
           if (left() < 4000) throw new Error('TIME_UP');
           const thinkingConfig = /2\.5/.test(m) ? { thinkingBudget: 512 } : { thinkingLevel: 'low' };
           const t0 = Date.now();
-          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), Math.max(3000, Math.min(pinned ? 40000 : 22000, left() - 2000)));
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), Math.max(3000, Math.min(pinned ? 60000 : 30000, left() - 2000)));
           let r: Response;
           try {
             r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -226,7 +253,7 @@ export function geminiLLM(apiKey: string, model?: string): LLM & { log: any[] } 
   };
 }
 
-export async function chat(history: ChatTurn[], message: string, llm: LLM, preloaded?: Prepared, budgetMs = 50000) {
+export async function chat(history: ChatTurn[], message: string, llm: LLM, preloaded?: Prepared, budgetMs = Number(process.env.COPILOT_BUDGET_MS) || 100000) {
   const started = Date.now(); const deadline = started + budgetMs;
   const P = preloaded || await loadPrepared();
   const contents: any[] = history.slice(-12).map(t => ({ role: t.role, parts: [{ text: t.text }] }));
