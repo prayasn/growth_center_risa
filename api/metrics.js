@@ -2184,11 +2184,14 @@ function sql() {
     _sql = src_default(url, {
       prepare: false,
       // required for Supabase's transaction pooler
-      max: 3,
+      max: 1,
+      // one connection per function instance; queries run one after another
       idle_timeout: 20,
       connect_timeout: 15,
       onnotice: () => {
       },
+      fetch_types: false,
+      // skip the array-type lookup on connect (not needed here)
       ssl: url.includes("localhost") || url.includes("127.0.0.1") ? false : "require"
     });
   }
@@ -2943,9 +2946,9 @@ async function loadPrepared(force = false) {
   const t0 = Date.now();
   const s = sql();
   const raw = {};
-  await Promise.all(Object.entries(SELECT_COLS).map(async ([t, cols]) => {
+  for (const [t, cols] of Object.entries(SELECT_COLS)) {
     raw[t] = await s.unsafe(`select row_id, ${cols.join(", ")} from ${t} order by row_id`);
-  }));
+  }
   raw.tasks = await s`select * from tasks order by row_id`;
   const st = await s`select value from app_meta where key = 'settings'`;
   raw.settings = st.length ? st[0].value : null;

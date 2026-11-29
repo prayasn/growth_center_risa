@@ -11,10 +11,11 @@ export function sql(): postgres.Sql {
     if (!url) throw new Error('DATABASE_URL is not set. Add it in Vercel → Settings → Environment Variables.');
     _sql = postgres(url, {
       prepare: false,            // required for Supabase's transaction pooler
-      max: 3,
+      max: 1,                    // one connection per function instance; queries run one after another
       idle_timeout: 20,
       connect_timeout: 15,
       onnotice: () => {},
+      fetch_types: false,        // skip the array-type lookup on connect (not needed here)
       ssl: url.includes('localhost') || url.includes('127.0.0.1') ? false : 'require',
     });
   }

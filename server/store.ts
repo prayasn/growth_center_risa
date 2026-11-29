@@ -41,9 +41,11 @@ export async function loadPrepared(force = false): Promise<Prepared> {
   const t0 = Date.now();
   const s = sql();
   const raw: any = {};
-  await Promise.all(Object.entries(SELECT_COLS).map(async ([t, cols]) => {
+  // Sequential on purpose: Supabase's transaction pooler can stall when several queries are
+  // pipelined on one connection, so each table is read in turn (about 10 ms each in-region).
+  for (const [t, cols] of Object.entries(SELECT_COLS)) {
     raw[t] = await s.unsafe(`select row_id, ${cols.join(', ')} from ${t} order by row_id`);
-  }));
+  }
   raw.tasks = await s`select * from tasks order by row_id`;
   const st = await s`select value from app_meta where key = 'settings'`;
   raw.settings = st.length ? st[0].value : null;
