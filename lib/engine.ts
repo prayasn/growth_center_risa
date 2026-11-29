@@ -63,12 +63,16 @@ export function prepare(raw: Raw): Prepared {
   const campaigns = dd('campaigns', 'campaign_id');
   const campaignName = new Map<string, string>();
   for (const c of campaigns) campaignName.set(c.campaign_id, c.campaign_name);
+  // fill names from the campaigns / people tables when the loader skipped them
+  const ownerOf = new Map<string, string>(campaigns.map(c => [c.campaign_id, c.owner_name]));
+  const named = (rows: Row[]) => rows.map(r => (r.campaign_id && r.campaign_name === undefined ? { ...r, campaign_name: campaignName.get(r.campaign_id) ?? null, owner_name: r.owner_name ?? ownerOf.get(r.campaign_id) ?? null } : r));
+  for (const p of people) if (p.first_campaign_id && p.first_campaign_name === undefined) p.first_campaign_name = campaignName.get(p.first_campaign_id) ?? null;
   return {
     raw, event: (raw.event || [])[0] || {}, settings: mergeSettings(raw.settings),
     targets: [...(raw.targets || [])].sort((a, b) => ts(a.effective_at).localeCompare(ts(b.effective_at))),
-    campaigns, daily: dd('daily_marketing', 'activity_id'), people,
-    interactions: dd('interactions', 'interaction_id'), registrations: dd('registrations', 'registration_id'),
-    history: dd('registration_history', 'history_id'), checkins: dd('checkins', 'event_id'),
+    campaigns, daily: named(dd('daily_marketing', 'activity_id')), people,
+    interactions: named(dd('interactions', 'interaction_id')), registrations: named(dd('registrations', 'registration_id')),
+    history: dd('registration_history', 'history_id'), checkins: named(dd('checkins', 'event_id')),
     tasks: raw.tasks || [], dupes, personType, campaignName,
   };
 }
@@ -488,7 +492,7 @@ export function planner(P: Prepared, overrides?: Record<string, number>, setting
 // ---------- generic query (used by the copilot for unfamiliar questions) ----------
 export const QUERY_TABLES: Record<string, { time?: string; columns: string[]; describe: string }> = {
   daily_marketing: { time: 'activity_date', columns: ['campaign_id', 'campaign_name', 'owner_name', 'activity_date', 'impressions', 'clicks', 'reported_reach', 'landing_page_sessions', 'registration_starts', 'marketing_spend_inr', 'platform'], describe: 'Daily anonymous campaign activity and net spend (deduplicated).' },
-  people: { time: 'first_seen_at', columns: ['person_id', 'person_name', 'person_type', 'first_seen_at', 'first_touch_source', 'first_campaign_id', 'first_campaign_name', 'owner_name'], describe: 'Identified people (one row per person).' },
+  people: { time: 'first_seen_at', columns: ['person_id', 'person_name', 'person_type', 'first_seen_at', 'first_touch_source', 'first_campaign_id', 'first_campaign_name'], describe: 'Identified people (one row per person).' },
   interactions: { time: 'occurred_at', columns: ['interaction_id', 'person_id', 'campaign_id', 'campaign_name', 'occurred_at', 'event_type'], describe: 'Identified engagement actions: page_visit, brochure_download, registration_start, event_question_submitted, nurture_email_sent/opened/clicked, opted_out.' },
   registrations: { time: 'registered_at', columns: ['registration_id', 'person_id', 'person_type', 'campaign_id', 'campaign_name', 'registered_at', 'status', 'visited'], describe: 'Registrations with person_type, latest status as of the date, and whether the person became a verified visitor by then.' },
   checkins: { time: 'occurred_at', columns: ['event_id', 'person_id', 'person_type', 'registration_id', 'campaign_id', 'campaign_name', 'occurred_at', 'result', 'verification', 'source'], describe: 'Gate admission events (deduplicated) with person_type.' },

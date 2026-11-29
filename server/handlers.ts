@@ -1,6 +1,6 @@
 // Framework-free request handlers. api/*.ts (Vercel) and dev/server.ts (local) both call these.
 import { sql, SOURCE_TABLES, CAMPAIGN_APP_COLS, isIntCol, bumpVersion, logActivity, nowIST, ensureSchema } from './db';
-import { loadPrepared, isSeeded, getVersion, seedOriginal, getSettings } from './store';
+import { loadPrepared, isSeeded, getVersion, seedOriginal, getSettings, lastLoadMs } from './store';
 import { bundle, defaultAsOf, planner } from '../lib/engine';
 import { mergeSettings } from '../lib/defaults';
 
@@ -10,7 +10,7 @@ const bad = (msg: string, status = 400): Res => ({ status, body: { error: msg } 
 
 export async function status(): Promise<Res> {
   const out: any = { database: false, seeded: false, copilot: !!process.env.GEMINI_API_KEY || process.env.COPILOT_MOCK === '1', model: process.env.GEMINI_MODEL || 'auto (latest Flash available to the key)' };
-  try { await ensureSchema(); out.database = true; out.seeded = await isSeeded(); out.version = await getVersion(); }
+  try { const t = Date.now(); await ensureSchema(); out.database = true; out.seeded = await isSeeded(); out.version = await getVersion(); out.db_roundtrips_ms = Date.now() - t; out.region = process.env.VERCEL_REGION || null; }
   catch (e: any) { out.database_error = String(e.message || e); }
   return ok(out);
 }
@@ -29,11 +29,15 @@ export function validDate(d: any) { return typeof d === 'string' && DATE_RE.test
 
 export async function metrics(q: any): Promise<Res> {
   if (!(await isSeeded())) return bad('Dataset not loaded yet. Use “Load original data”.', 409);
+  const t0 = Date.now();
   const P = await loadPrepared();
+  const loadMs = lastLoadMs;
   const asOf = validDate(q?.asOf) ? q.asOf : defaultAsOf(P);
+  const t1 = Date.now();
+  const b = bundle(P, asOf);
   const s = sql();
   const activity = await s`select * from activity_log order by row_id desc limit 60`;
-  return ok({ ...bundle(P, asOf), tasks: P.tasks, activity, version: await getVersion() });
+  return ok({ ...b, tasks: P.tasks, activity, version: await getVersion(), timing_ms: { load: loadMs, compute: Date.now() - t1, total: Date.now() - t0 } });
 }
 
 export async function plan(body: any): Promise<Res> {

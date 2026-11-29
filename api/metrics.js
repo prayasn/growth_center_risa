@@ -2318,18 +2318,21 @@ function prepare(raw) {
   const campaigns = dd("campaigns", "campaign_id");
   const campaignName = /* @__PURE__ */ new Map();
   for (const c of campaigns) campaignName.set(c.campaign_id, c.campaign_name);
+  const ownerOf = new Map(campaigns.map((c) => [c.campaign_id, c.owner_name]));
+  const named = (rows) => rows.map((r) => r.campaign_id && r.campaign_name === void 0 ? { ...r, campaign_name: campaignName.get(r.campaign_id) ?? null, owner_name: r.owner_name ?? ownerOf.get(r.campaign_id) ?? null } : r);
+  for (const p of people) if (p.first_campaign_id && p.first_campaign_name === void 0) p.first_campaign_name = campaignName.get(p.first_campaign_id) ?? null;
   return {
     raw,
     event: (raw.event || [])[0] || {},
     settings: mergeSettings(raw.settings),
     targets: [...raw.targets || []].sort((a, b2) => ts(a.effective_at).localeCompare(ts(b2.effective_at))),
     campaigns,
-    daily: dd("daily_marketing", "activity_id"),
+    daily: named(dd("daily_marketing", "activity_id")),
     people,
-    interactions: dd("interactions", "interaction_id"),
-    registrations: dd("registrations", "registration_id"),
+    interactions: named(dd("interactions", "interaction_id")),
+    registrations: named(dd("registrations", "registration_id")),
     history: dd("registration_history", "history_id"),
-    checkins: dd("checkins", "event_id"),
+    checkins: named(dd("checkins", "event_id")),
     tasks: raw.tasks || [],
     dupes,
     personType,
@@ -2906,11 +2909,17 @@ function bundle(P, asOf) {
 
 // server/store.ts
 var cache = null;
+var lastLoadMs = 0;
 var SELECT_COLS = {
-  ...SOURCE_TABLES,
-  interactions: SOURCE_TABLES.interactions.filter((c) => c !== "detail"),
-  // detail text is not used in calculations
-  campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS]
+  event: SOURCE_TABLES.event,
+  targets: SOURCE_TABLES.targets,
+  campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS],
+  daily_marketing: ["activity_id", "campaign_id", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform"],
+  people: ["person_id", "person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_id"],
+  interactions: ["interaction_id", "person_id", "campaign_id", "occurred_at", "event_type"],
+  registrations: ["registration_id", "person_id", "campaign_id", "registered_at"],
+  registration_history: ["history_id", "registration_id", "effective_at", "status"],
+  checkins: ["event_id", "person_id", "registration_id", "campaign_id", "occurred_at", "result", "verification", "source"]
 };
 async function getVersion() {
   const r = await sql()`select value from app_meta where key = 'version'`;
@@ -2927,7 +2936,11 @@ async function isSeeded() {
 async function loadPrepared(force = false) {
   await ensureSchema();
   const v = await getVersion();
-  if (!force && cache && cache.version === v) return cache.P;
+  if (!force && cache && cache.version === v) {
+    lastLoadMs = 0;
+    return cache.P;
+  }
+  const t0 = Date.now();
   const s = sql();
   const raw = {};
   await Promise.all(Object.entries(SELECT_COLS).map(async ([t, cols]) => {
@@ -2938,6 +2951,7 @@ async function loadPrepared(force = false) {
   raw.settings = st.length ? st[0].value : null;
   for (const t of Object.keys(raw)) if (Array.isArray(raw[t])) raw[t] = raw[t].map((r) => normalise(r));
   const P = prepare(raw);
+  lastLoadMs = Date.now() - t0;
   cache = { version: v, P };
   return P;
 }
@@ -2959,11 +2973,15 @@ function validDate(d) {
 }
 async function metrics(q) {
   if (!await isSeeded()) return bad("Dataset not loaded yet. Use \u201CLoad original data\u201D.", 409);
+  const t0 = Date.now();
   const P = await loadPrepared();
+  const loadMs = lastLoadMs;
   const asOf = validDate(q?.asOf) ? q.asOf : defaultAsOf(P);
+  const t1 = Date.now();
+  const b2 = bundle(P, asOf);
   const s = sql();
   const activity = await s`select * from activity_log order by row_id desc limit 60`;
-  return ok({ ...bundle(P, asOf), tasks: P.tasks, activity, version: await getVersion() });
+  return ok({ ...b2, tasks: P.tasks, activity, version: await getVersion(), timing_ms: { load: loadMs, compute: Date.now() - t1, total: Date.now() - t0 } });
 }
 
 // functions/metrics.ts

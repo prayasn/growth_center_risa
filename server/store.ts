@@ -6,11 +6,20 @@ import { prepare, Prepared, Raw } from '../lib/engine';
 import { DEFAULT_CAMPAIGN_PLAN, DEFAULT_SETTINGS, Settings, mergeSettings } from '../lib/defaults';
 
 let cache: { version: number; P: Prepared } | null = null;
+export let lastLoadMs = 0;
 
+// Only the columns the calculations and the copilot use are loaded (names are looked up from the
+// campaigns / people tables). This keeps each request small when the database is far away.
 const SELECT_COLS: Record<string, string[]> = {
-  ...SOURCE_TABLES,
-  interactions: SOURCE_TABLES.interactions.filter(c => c !== 'detail'), // detail text is not used in calculations
+  event: SOURCE_TABLES.event,
+  targets: SOURCE_TABLES.targets,
   campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS],
+  daily_marketing: ['activity_id', 'campaign_id', 'activity_date', 'impressions', 'clicks', 'reported_reach', 'landing_page_sessions', 'registration_starts', 'marketing_spend_inr', 'platform'],
+  people: ['person_id', 'person_name', 'person_type', 'first_seen_at', 'first_touch_source', 'first_campaign_id'],
+  interactions: ['interaction_id', 'person_id', 'campaign_id', 'occurred_at', 'event_type'],
+  registrations: ['registration_id', 'person_id', 'campaign_id', 'registered_at'],
+  registration_history: ['history_id', 'registration_id', 'effective_at', 'status'],
+  checkins: ['event_id', 'person_id', 'registration_id', 'campaign_id', 'occurred_at', 'result', 'verification', 'source'],
 };
 
 export async function getVersion(): Promise<number> {
@@ -28,7 +37,8 @@ export async function isSeeded(): Promise<boolean> {
 export async function loadPrepared(force = false): Promise<Prepared> {
   await ensureSchema();
   const v = await getVersion();
-  if (!force && cache && cache.version === v) return cache.P;
+  if (!force && cache && cache.version === v) { lastLoadMs = 0; return cache.P; }
+  const t0 = Date.now();
   const s = sql();
   const raw: any = {};
   await Promise.all(Object.entries(SELECT_COLS).map(async ([t, cols]) => {
@@ -40,6 +50,7 @@ export async function loadPrepared(force = false): Promise<Prepared> {
   // numeric columns come back as strings from Postgres numeric; normalise
   for (const t of Object.keys(raw)) if (Array.isArray(raw[t])) raw[t] = raw[t].map((r: any) => normalise(r));
   const P = prepare(raw as Raw);
+  lastLoadMs = Date.now() - t0;
   cache = { version: v, P };
   return P;
 }

@@ -2259,10 +2259,15 @@ async function ensureSchema() {
 
 // server/store.ts
 var SELECT_COLS = {
-  ...SOURCE_TABLES,
-  interactions: SOURCE_TABLES.interactions.filter((c) => c !== "detail"),
-  // detail text is not used in calculations
-  campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS]
+  event: SOURCE_TABLES.event,
+  targets: SOURCE_TABLES.targets,
+  campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS],
+  daily_marketing: ["activity_id", "campaign_id", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform"],
+  people: ["person_id", "person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_id"],
+  interactions: ["interaction_id", "person_id", "campaign_id", "occurred_at", "event_type"],
+  registrations: ["registration_id", "person_id", "campaign_id", "registered_at"],
+  registration_history: ["history_id", "registration_id", "effective_at", "status"],
+  checkins: ["event_id", "person_id", "registration_id", "campaign_id", "occurred_at", "result", "verification", "source"]
 };
 async function getVersion() {
   const r = await sql()`select value from app_meta where key = 'version'`;
@@ -2282,10 +2287,13 @@ var ok = (body) => ({ status: 200, body });
 async function status() {
   const out = { database: false, seeded: false, copilot: !!process.env.GEMINI_API_KEY || process.env.COPILOT_MOCK === "1", model: process.env.GEMINI_MODEL || "auto (latest Flash available to the key)" };
   try {
+    const t = Date.now();
     await ensureSchema();
     out.database = true;
     out.seeded = await isSeeded();
     out.version = await getVersion();
+    out.db_roundtrips_ms = Date.now() - t;
+    out.region = process.env.VERCEL_REGION || null;
   } catch (e) {
     out.database_error = String(e.message || e);
   }
