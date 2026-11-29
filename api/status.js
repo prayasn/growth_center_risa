@@ -3324,7 +3324,11 @@ HOW TO ANSWER
 }
 async function candidateModels(apiKey, preferred) {
   const list = [];
-  if (preferred) list.push(preferred);
+  if (preferred) {
+    const own = preferred.split(",").map((x) => x.trim()).filter(Boolean);
+    if (modelCache && own.includes(modelCache)) own.unshift(modelCache);
+    return own.filter((m, i, a) => a.indexOf(m) === i);
+  }
   if (modelCache) list.push(modelCache);
   list.push("gemini-flash-latest");
   try {

@@ -144,7 +144,8 @@ HOW TO ANSWER
 let modelCache: string | null = null;
 export async function candidateModels(apiKey: string, preferred?: string): Promise<string[]> {
   const list: string[] = [];
-  if (preferred) list.push(preferred);
+  // GEMINI_MODEL may hold one model or a comma-separated list; when set, only those are used.
+  if (preferred) { const own = preferred.split(',').map(x => x.trim()).filter(Boolean); if (modelCache && own.includes(modelCache)) own.unshift(modelCache); return own.filter((m, i, a) => a.indexOf(m) === i); }
   if (modelCache) list.push(modelCache);
   list.push('gemini-flash-latest');
   try {
