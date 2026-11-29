@@ -3299,39 +3299,55 @@ async function candidateModels(apiKey, preferred) {
   list.push("gemini-2.5-flash");
   return list.filter((m, i, a) => a.indexOf(m) === i);
 }
+var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+var TRANSIENT = /* @__PURE__ */ new Set([500, 502, 503, 504]);
 function geminiLLM(apiKey, model) {
+  let pinned = null;
   return {
     async generate({ system, contents, tools }) {
-      const models = await candidateModels(apiKey, model);
-      let lastErr = "";
-      for (const m of models.slice(0, 6)) {
-        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: system }] },
-            contents,
-            tools: [{ functionDeclarations: tools.map((t) => t.parameters ? t : { name: t.name, description: t.description }) }],
-            toolConfig: { functionCallingConfig: { mode: "AUTO" } },
-            generationConfig: { temperature: 0.2 }
-          })
-        });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok) {
-          const msg = String(j?.error?.message || "");
-          if (r.status === 404 || r.status === 400 && /model|not supported|not found/i.test(msg) || r.status === 403 || r.status === 429 && /limit: 0|free_tier/i.test(msg)) {
-            lastErr = `${m}: ${msg || r.status}`;
-            continue;
+      const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
+      const tried = [];
+      for (const m of models) {
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: system }] },
+              contents,
+              tools: [{ functionDeclarations: tools.map((t) => t.parameters ? t : { name: t.name, description: t.description }) }],
+              toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+              generationConfig: { temperature: 0.2 }
+            })
+          });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok) {
+            const cand = j?.candidates?.[0];
+            if (!cand?.content?.parts) throw new Error(`Gemini returned no answer (${cand?.finishReason || j?.promptFeedback?.blockReason || "empty"})`);
+            pinned = m;
+            modelCache = m;
+            return { parts: cand.content.parts, raw: { role: "model", ...cand.content }, model: m };
           }
-          if (r.status === 429) throw new Error("The free Gemini quota is busy right now (rate limit). Wait a minute and ask again.");
+          const msg = String(j?.error?.message || "");
+          if (TRANSIENT.has(r.status)) {
+            tried.push(`${m} busy`);
+            if (attempt < 1) {
+              await sleep(1500);
+              continue;
+            }
+            break;
+          }
+          if (r.status === 404 || r.status === 400 && /model|not supported|not found/i.test(msg) || r.status === 403 || r.status === 429 && /limit: 0|free_tier/i.test(msg)) {
+            tried.push(`${m}: ${msg.slice(0, 80) || r.status}`);
+            break;
+          }
+          if (r.status === 429) throw new Error("The free Gemini quota is used up for the moment (rate limit). Wait a minute and ask again.");
           throw new Error(`Gemini error ${r.status}: ${msg || "unknown"}`);
         }
-        const cand = j?.candidates?.[0];
-        if (!cand?.content?.parts) throw new Error(`Gemini returned no answer (${cand?.finishReason || j?.promptFeedback?.blockReason || "empty"})`);
-        modelCache = m;
-        return { parts: cand.content.parts, raw: { role: "model", ...cand.content } };
       }
-      throw new Error(`No usable Gemini model for this API key (${lastErr}). Set GEMINI_MODEL to a model listed in Google AI Studio.`);
+      if (tried.length && tried.every((t) => t.endsWith("busy")))
+        throw new Error(`Google's Gemini models are overloaded right now (tried ${[...new Set(tried.map((t) => t.replace(" busy", "")))].join(", ")}). This is on Google's side; please ask again in a minute.`);
+      throw new Error(`No usable Gemini model for this API key (${tried.join("; ")}). Set GEMINI_MODEL to a model listed in Google AI Studio.`);
     }
   };
 }
