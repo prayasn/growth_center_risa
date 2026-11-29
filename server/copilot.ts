@@ -142,7 +142,7 @@ HOW TO ANSWER
 // Model choice: GEMINI_MODEL if set; otherwise the "latest Flash" alias, then whatever Flash
 // models this API key can use (from the models list), then gemini-2.5-flash.
 let modelCache: string | null = null;
-async function candidateModels(apiKey: string, preferred?: string): Promise<string[]> {
+export async function candidateModels(apiKey: string, preferred?: string): Promise<string[]> {
   const list: string[] = [];
   if (preferred) list.push(preferred);
   if (modelCache) list.push(modelCache);
@@ -166,9 +166,11 @@ const TRANSIENT = new Set([500, 502, 503, 504]);
 
 // One instance per chat request. The first model that answers is pinned for the rest of the
 // request, because Gemini's thought signatures from one model are not valid for another.
-export function geminiLLM(apiKey: string, model?: string): LLM {
+export function geminiLLM(apiKey: string, model?: string): LLM & { log: any[] } {
   let pinned: string | null = null;
+  const log: any[] = [];
   return {
+    log,
     async generate({ system, contents, tools, final, deadline }) {
       const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
       const tried: string[] = [];
@@ -178,7 +180,8 @@ export function geminiLLM(apiKey: string, model?: string): LLM {
         for (let attempt = 0; attempt < 3; attempt++) {
           if (left() < 4000) throw new Error('TIME_UP');
           const thinkingConfig = /2\.5/.test(m) ? { thinkingBudget: 512 } : { thinkingLevel: 'low' };
-          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), Math.max(3000, left() - 2000));
+          const t0 = Date.now();
+          const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), Math.max(3000, Math.min(pinned ? 40000 : 22000, left() - 2000)));
           let r: Response;
           try {
             r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -188,8 +191,14 @@ export function geminiLLM(apiKey: string, model?: string): LLM {
                 toolConfig: { functionCallingConfig: { mode: final ? 'NONE' : 'AUTO' } },
                 generationConfig: { temperature: 0.2, ...(thinking ? { thinkingConfig } : {}) } }),
             });
-          } catch (e: any) { clearTimeout(timer); if (e?.name === 'AbortError') throw new Error('TIME_UP'); throw e; }
+          } catch (e: any) {
+            clearTimeout(timer);
+            log.push({ model: m, status: e?.name === 'AbortError' ? 'timeout' : 'network error', ms: Date.now() - t0 });
+            if (e?.name === 'AbortError') { if (!pinned && left() > 8000) { tried.push(`${m} busy`); break; } throw new Error('TIME_UP'); }
+            throw e;
+          }
           clearTimeout(timer);
+          log.push({ model: m, status: r.status, ms: Date.now() - t0 });
           const j: any = await r.json().catch(() => ({}));
           if (r.ok) {
             const cand = j?.candidates?.[0];

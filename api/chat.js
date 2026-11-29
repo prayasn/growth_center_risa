@@ -6,6 +6,9 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
 var __export = (target, all) => {
   for (var name in all)
     __defProp(target, name, { get: all[name], enumerable: true });
@@ -28,162 +31,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 ));
 var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-// functions/chat.ts
-var chat_exports = {};
-__export(chat_exports, {
-  default: () => chat_default
-});
-module.exports = __toCommonJS(chat_exports);
-
-// server/vercel.ts
-function wrap(fn, method) {
-  return async (req, res) => {
-    try {
-      if (req.method !== method) {
-        res.status(405).json({ error: `Use ${method}` });
-        return;
-      }
-      const input = method === "GET" ? req.query : typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body;
-      const out = await fn(input, req);
-      res.status(out.status).json(out.body);
-    } catch (e) {
-      console.error(e);
-      res.status(500).json({ error: String(e?.message || e) });
-    }
-  };
-}
-
-// node_modules/postgres/src/index.js
-var import_os = __toESM(require("os"), 1);
-var import_fs = __toESM(require("fs"), 1);
-
 // node_modules/postgres/src/query.js
-var originCache = /* @__PURE__ */ new Map();
-var originStackCache = /* @__PURE__ */ new Map();
-var originError = Symbol("OriginError");
-var CLOSE = {};
-var Query = class extends Promise {
-  constructor(strings, args, handler, canceller, options = {}) {
-    let resolve, reject;
-    super((a, b2) => {
-      resolve = a;
-      reject = b2;
-    });
-    this.tagged = Array.isArray(strings.raw);
-    this.strings = strings;
-    this.args = args;
-    this.handler = handler;
-    this.canceller = canceller;
-    this.options = options;
-    this.state = null;
-    this.statement = null;
-    this.resolve = (x) => (this.active = false, resolve(x));
-    this.reject = (x) => (this.active = false, reject(x));
-    this.active = false;
-    this.cancelled = null;
-    this.executed = false;
-    this.signature = "";
-    this[originError] = this.handler.debug ? new Error() : this.tagged && cachedError(this.strings);
-  }
-  get origin() {
-    return (this.handler.debug ? this[originError].stack : this.tagged && originStackCache.has(this.strings) ? originStackCache.get(this.strings) : originStackCache.set(this.strings, this[originError].stack).get(this.strings)) || "";
-  }
-  static get [Symbol.species]() {
-    return Promise;
-  }
-  cancel() {
-    return this.canceller && (this.canceller(this), this.canceller = null);
-  }
-  simple() {
-    this.options.simple = true;
-    this.options.prepare = false;
-    return this;
-  }
-  async readable() {
-    this.simple();
-    this.streaming = true;
-    return this;
-  }
-  async writable() {
-    this.simple();
-    this.streaming = true;
-    return this;
-  }
-  cursor(rows = 1, fn) {
-    this.options.simple = false;
-    if (typeof rows === "function") {
-      fn = rows;
-      rows = 1;
-    }
-    this.cursorRows = rows;
-    if (typeof fn === "function")
-      return this.cursorFn = fn, this;
-    let prev;
-    return {
-      [Symbol.asyncIterator]: () => ({
-        next: () => {
-          if (this.executed && !this.active)
-            return { done: true };
-          prev && prev();
-          const promise = new Promise((resolve, reject) => {
-            this.cursorFn = (value) => {
-              resolve({ value, done: false });
-              return new Promise((r) => prev = r);
-            };
-            this.resolve = () => (this.active = false, resolve({ done: true }));
-            this.reject = (x) => (this.active = false, reject(x));
-          });
-          this.execute();
-          return promise;
-        },
-        return() {
-          prev && prev(CLOSE);
-          return { done: true };
-        }
-      })
-    };
-  }
-  describe() {
-    this.options.simple = false;
-    this.onlyDescribe = this.options.prepare = true;
-    return this;
-  }
-  stream() {
-    throw new Error(".stream has been renamed to .forEach");
-  }
-  forEach(fn) {
-    this.forEachFn = fn;
-    this.handle();
-    return this;
-  }
-  raw() {
-    this.isRaw = true;
-    return this;
-  }
-  values() {
-    this.isRaw = "values";
-    return this;
-  }
-  async handle() {
-    !this.executed && (this.executed = true) && await 1 && this.handler(this);
-  }
-  execute() {
-    this.handle();
-    return this;
-  }
-  then() {
-    this.handle();
-    return super.then.apply(this, arguments);
-  }
-  catch() {
-    this.handle();
-    return super.catch.apply(this, arguments);
-  }
-  finally() {
-    this.handle();
-    return super.finally.apply(this, arguments);
-  }
-};
 function cachedError(xs) {
   if (originCache.has(xs))
     return originCache.get(xs);
@@ -193,21 +41,139 @@ function cachedError(xs) {
   Error.stackTraceLimit = x;
   return originCache.get(xs);
 }
+var originCache, originStackCache, originError, CLOSE, Query;
+var init_query = __esm({
+  "node_modules/postgres/src/query.js"() {
+    originCache = /* @__PURE__ */ new Map();
+    originStackCache = /* @__PURE__ */ new Map();
+    originError = Symbol("OriginError");
+    CLOSE = {};
+    Query = class extends Promise {
+      constructor(strings, args, handler, canceller, options = {}) {
+        let resolve, reject;
+        super((a, b2) => {
+          resolve = a;
+          reject = b2;
+        });
+        this.tagged = Array.isArray(strings.raw);
+        this.strings = strings;
+        this.args = args;
+        this.handler = handler;
+        this.canceller = canceller;
+        this.options = options;
+        this.state = null;
+        this.statement = null;
+        this.resolve = (x) => (this.active = false, resolve(x));
+        this.reject = (x) => (this.active = false, reject(x));
+        this.active = false;
+        this.cancelled = null;
+        this.executed = false;
+        this.signature = "";
+        this[originError] = this.handler.debug ? new Error() : this.tagged && cachedError(this.strings);
+      }
+      get origin() {
+        return (this.handler.debug ? this[originError].stack : this.tagged && originStackCache.has(this.strings) ? originStackCache.get(this.strings) : originStackCache.set(this.strings, this[originError].stack).get(this.strings)) || "";
+      }
+      static get [Symbol.species]() {
+        return Promise;
+      }
+      cancel() {
+        return this.canceller && (this.canceller(this), this.canceller = null);
+      }
+      simple() {
+        this.options.simple = true;
+        this.options.prepare = false;
+        return this;
+      }
+      async readable() {
+        this.simple();
+        this.streaming = true;
+        return this;
+      }
+      async writable() {
+        this.simple();
+        this.streaming = true;
+        return this;
+      }
+      cursor(rows = 1, fn) {
+        this.options.simple = false;
+        if (typeof rows === "function") {
+          fn = rows;
+          rows = 1;
+        }
+        this.cursorRows = rows;
+        if (typeof fn === "function")
+          return this.cursorFn = fn, this;
+        let prev;
+        return {
+          [Symbol.asyncIterator]: () => ({
+            next: () => {
+              if (this.executed && !this.active)
+                return { done: true };
+              prev && prev();
+              const promise = new Promise((resolve, reject) => {
+                this.cursorFn = (value) => {
+                  resolve({ value, done: false });
+                  return new Promise((r) => prev = r);
+                };
+                this.resolve = () => (this.active = false, resolve({ done: true }));
+                this.reject = (x) => (this.active = false, reject(x));
+              });
+              this.execute();
+              return promise;
+            },
+            return() {
+              prev && prev(CLOSE);
+              return { done: true };
+            }
+          })
+        };
+      }
+      describe() {
+        this.options.simple = false;
+        this.onlyDescribe = this.options.prepare = true;
+        return this;
+      }
+      stream() {
+        throw new Error(".stream has been renamed to .forEach");
+      }
+      forEach(fn) {
+        this.forEachFn = fn;
+        this.handle();
+        return this;
+      }
+      raw() {
+        this.isRaw = true;
+        return this;
+      }
+      values() {
+        this.isRaw = "values";
+        return this;
+      }
+      async handle() {
+        !this.executed && (this.executed = true) && await 1 && this.handler(this);
+      }
+      execute() {
+        this.handle();
+        return this;
+      }
+      then() {
+        this.handle();
+        return super.then.apply(this, arguments);
+      }
+      catch() {
+        this.handle();
+        return super.catch.apply(this, arguments);
+      }
+      finally() {
+        this.handle();
+        return super.finally.apply(this, arguments);
+      }
+    };
+  }
+});
 
 // node_modules/postgres/src/errors.js
-var PostgresError = class extends Error {
-  constructor(x) {
-    super(x.message);
-    this.name = this.constructor.name;
-    Object.assign(this, x);
-  }
-};
-var Errors = {
-  connection,
-  postgres,
-  generic,
-  notSupported
-};
 function connection(x, options, socket) {
   const { host, port } = socket || options;
   const error = Object.assign(
@@ -243,82 +209,26 @@ function notSupported(x) {
   Error.captureStackTrace(error, notSupported);
   return error;
 }
+var PostgresError, Errors;
+var init_errors = __esm({
+  "node_modules/postgres/src/errors.js"() {
+    PostgresError = class extends Error {
+      constructor(x) {
+        super(x.message);
+        this.name = this.constructor.name;
+        Object.assign(this, x);
+      }
+    };
+    Errors = {
+      connection,
+      postgres,
+      generic,
+      notSupported
+    };
+  }
+});
 
 // node_modules/postgres/src/types.js
-var types = {
-  string: {
-    to: 25,
-    from: null,
-    // defaults to string
-    serialize: (x) => "" + x
-  },
-  number: {
-    to: 0,
-    from: [21, 23, 26, 700, 701],
-    serialize: (x) => "" + x,
-    parse: (x) => +x
-  },
-  json: {
-    to: 114,
-    from: [114, 3802],
-    serialize: (x) => JSON.stringify(x),
-    parse: (x) => JSON.parse(x)
-  },
-  boolean: {
-    to: 16,
-    from: 16,
-    serialize: (x) => x === true ? "t" : "f",
-    parse: (x) => x === "t"
-  },
-  date: {
-    to: 1184,
-    from: [1082, 1114, 1184],
-    serialize: (x) => (x instanceof Date ? x : new Date(x)).toISOString(),
-    parse: (x) => new Date(x)
-  },
-  bytea: {
-    to: 17,
-    from: 17,
-    serialize: (x) => "\\x" + Buffer.from(x).toString("hex"),
-    parse: (x) => Buffer.from(x.slice(2), "hex")
-  }
-};
-var NotTagged = class {
-  then() {
-    notTagged();
-  }
-  catch() {
-    notTagged();
-  }
-  finally() {
-    notTagged();
-  }
-};
-var Identifier = class extends NotTagged {
-  constructor(value) {
-    super();
-    this.value = escapeIdentifier(value);
-  }
-};
-var Parameter = class extends NotTagged {
-  constructor(value, type, array) {
-    super();
-    this.value = value;
-    this.type = type;
-    this.array = array;
-  }
-};
-var Builder = class extends NotTagged {
-  constructor(first, rest) {
-    super();
-    this.first = first;
-    this.rest = rest;
-  }
-  build(before, parameters, types2, options) {
-    const keyword = builders.map(([x, fn]) => ({ fn, i: before.search(x) })).sort((a, b2) => a.i - b2.i).pop();
-    return keyword.i === -1 ? escapeIdentifiers(this.first, options) : keyword.fn(this.first, this.rest, parameters, types2, options);
-  }
-};
 function handleValue(x, parameters, types2, options) {
   let value = x instanceof Parameter ? x.value : x;
   if (value === void 0) {
@@ -330,7 +240,6 @@ function handleValue(x, parameters, types2, options) {
     x instanceof Parameter ? (parameters.push(x.value), x.array ? x.array[x.type || inferType(x.value)] || x.type || firstIsString(x.value) : x.type) : (parameters.push(x), inferType(x))
   );
 }
-var defaultHandlers = typeHandlers(types);
 function stringify(q, string, value, parameters, types2, options) {
   for (let i = 1; i < q.strings.length; i++) {
     string += stringifyValue(string, value, parameters, types2, options) + q.strings[i];
@@ -368,43 +277,14 @@ function select(first, rest, parameters, types2, options) {
     return (value instanceof Query ? fragment(value, parameters, types2, options) : value instanceof Identifier ? value.value : handleValue(value, parameters, types2, options)) + " as " + escapeIdentifier(options.transform.column.to ? options.transform.column.to(x) : x);
   }).join(",");
 }
-var builders = Object.entries({
-  values,
-  in: (...xs) => {
-    const x = values(...xs);
-    return x === "()" ? "(null)" : x;
-  },
-  select,
-  as: select,
-  returning: select,
-  "\\(": select,
-  update(first, rest, parameters, types2, options) {
-    return (rest.length ? rest.flat() : Object.keys(first)).map(
-      (x) => escapeIdentifier(options.transform.column.to ? options.transform.column.to(x) : x) + "=" + stringifyValue("values", first[x], parameters, types2, options)
-    );
-  },
-  insert(first, rest, parameters, types2, options) {
-    const columns = rest.length ? rest.flat() : Object.keys(Array.isArray(first) ? first[0] : first);
-    return "(" + escapeIdentifiers(columns, options) + ")values" + valuesBuilder(Array.isArray(first) ? first : [first], parameters, types2, columns, options);
-  }
-}).map(([x, fn]) => [new RegExp("((?:^|[\\s(])" + x + "(?:$|[\\s(]))(?![\\s\\S]*\\1)", "i"), fn]);
 function notTagged() {
   throw Errors.generic("NOT_TAGGED_CALL", "Query not called as a tagged template literal");
 }
-var serializers = defaultHandlers.serializers;
-var parsers = defaultHandlers.parsers;
 function firstIsString(x) {
   if (Array.isArray(x))
     return firstIsString(x[0]);
   return typeof x === "string" ? 1009 : 0;
 }
-var mergeUserTypes = function(types2) {
-  const user = typeHandlers(types2 || {});
-  return {
-    serializers: Object.assign({}, serializers, user.serializers),
-    parsers: Object.assign({}, parsers, user.parsers)
-  };
-};
 function typeHandlers(types2) {
   return Object.keys(types2).reduce((acc, k) => {
     types2[k].from && [].concat(types2[k].from).forEach((x) => acc.parsers[x] = types2[k].parse);
@@ -418,46 +298,9 @@ function typeHandlers(types2) {
 function escapeIdentifiers(xs, { transform: { column } }) {
   return xs.map((x) => escapeIdentifier(column.to ? column.to(x) : x)).join(",");
 }
-var escapeIdentifier = function escape(str) {
-  return '"' + str.replace(/"/g, '""').replace(/\./g, '"."') + '"';
-};
-var inferType = function inferType2(x) {
-  return x instanceof Parameter ? x.type : x instanceof Date ? 1184 : x instanceof Uint8Array ? 17 : x === true || x === false ? 16 : typeof x === "bigint" ? 20 : Array.isArray(x) ? inferType2(x[0]) : 0;
-};
-var escapeBackslash = /\\/g;
-var escapeQuote = /"/g;
 function arrayEscape(x) {
   return x.replace(escapeBackslash, "\\\\").replace(escapeQuote, '\\"');
 }
-var arraySerializer = function arraySerializer2(xs, serializer, options, typarray) {
-  if (Array.isArray(xs) === false)
-    return xs;
-  if (!xs.length)
-    return "{}";
-  const first = xs[0];
-  const delimiter = typarray === 1020 ? ";" : ",";
-  if (Array.isArray(first) && !first.type)
-    return "{" + xs.map((x) => arraySerializer2(x, serializer, options, typarray)).join(delimiter) + "}";
-  return "{" + xs.map((x) => {
-    if (x === void 0) {
-      x = options.transform.undefined;
-      if (x === void 0)
-        throw Errors.generic("UNDEFINED_VALUE", "Undefined values are not allowed");
-    }
-    return x === null ? "null" : '"' + arrayEscape(serializer ? serializer(x.type ? x.value : x) : "" + x) + '"';
-  }).join(delimiter) + "}";
-};
-var arrayParserState = {
-  i: 0,
-  char: null,
-  str: "",
-  quoted: false,
-  last: 0
-};
-var arrayParser = function arrayParser2(x, parser, typarray) {
-  arrayParserState.i = arrayParserState.last = 0;
-  return arrayParserLoop(arrayParserState, x, parser, typarray);
-};
 function arrayParserLoop(s, x, parser, typarray) {
   const xs = [];
   const delimiter = typarray === 1020 ? ";" : ",";
@@ -493,69 +336,214 @@ function arrayParserLoop(s, x, parser, typarray) {
   s.last < s.i && xs.push(parser ? parser(x.slice(s.last, s.i + 1)) : x.slice(s.last, s.i + 1));
   return xs;
 }
-var toCamel = (x) => {
-  let str = x[0];
-  for (let i = 1; i < x.length; i++)
-    str += x[i] === "_" ? x[++i].toUpperCase() : x[i];
-  return str;
-};
-var toPascal = (x) => {
-  let str = x[0].toUpperCase();
-  for (let i = 1; i < x.length; i++)
-    str += x[i] === "_" ? x[++i].toUpperCase() : x[i];
-  return str;
-};
-var toKebab = (x) => x.replace(/_/g, "-");
-var fromCamel = (x) => x.replace(/([A-Z])/g, "_$1").toLowerCase();
-var fromPascal = (x) => (x.slice(0, 1) + x.slice(1).replace(/([A-Z])/g, "_$1")).toLowerCase();
-var fromKebab = (x) => x.replace(/-/g, "_");
 function createJsonTransform(fn) {
   return function jsonTransform(x, column) {
     return typeof x === "object" && x !== null && (column.type === 114 || column.type === 3802) ? Array.isArray(x) ? x.map((x2) => jsonTransform(x2, column)) : Object.entries(x).reduce((acc, [k, v]) => Object.assign(acc, { [fn(k)]: jsonTransform(v, column) }), {}) : x;
   };
 }
-toCamel.column = { from: toCamel };
-toCamel.value = { from: createJsonTransform(toCamel) };
-fromCamel.column = { to: fromCamel };
-var camel = { ...toCamel };
-camel.column.to = fromCamel;
-toPascal.column = { from: toPascal };
-toPascal.value = { from: createJsonTransform(toPascal) };
-fromPascal.column = { to: fromPascal };
-var pascal = { ...toPascal };
-pascal.column.to = fromPascal;
-toKebab.column = { from: toKebab };
-toKebab.value = { from: createJsonTransform(toKebab) };
-fromKebab.column = { to: fromKebab };
-var kebab = { ...toKebab };
-kebab.column.to = fromKebab;
-
-// node_modules/postgres/src/connection.js
-var import_net = __toESM(require("net"), 1);
-var import_tls = __toESM(require("tls"), 1);
-var import_crypto = __toESM(require("crypto"), 1);
-var import_stream = __toESM(require("stream"), 1);
-var import_perf_hooks = require("perf_hooks");
+var types, NotTagged, Identifier, Parameter, Builder, defaultHandlers, builders, serializers, parsers, mergeUserTypes, escapeIdentifier, inferType, escapeBackslash, escapeQuote, arraySerializer, arrayParserState, arrayParser, toCamel, toPascal, toKebab, fromCamel, fromPascal, fromKebab, camel, pascal, kebab;
+var init_types = __esm({
+  "node_modules/postgres/src/types.js"() {
+    init_query();
+    init_errors();
+    types = {
+      string: {
+        to: 25,
+        from: null,
+        // defaults to string
+        serialize: (x) => "" + x
+      },
+      number: {
+        to: 0,
+        from: [21, 23, 26, 700, 701],
+        serialize: (x) => "" + x,
+        parse: (x) => +x
+      },
+      json: {
+        to: 114,
+        from: [114, 3802],
+        serialize: (x) => JSON.stringify(x),
+        parse: (x) => JSON.parse(x)
+      },
+      boolean: {
+        to: 16,
+        from: 16,
+        serialize: (x) => x === true ? "t" : "f",
+        parse: (x) => x === "t"
+      },
+      date: {
+        to: 1184,
+        from: [1082, 1114, 1184],
+        serialize: (x) => (x instanceof Date ? x : new Date(x)).toISOString(),
+        parse: (x) => new Date(x)
+      },
+      bytea: {
+        to: 17,
+        from: 17,
+        serialize: (x) => "\\x" + Buffer.from(x).toString("hex"),
+        parse: (x) => Buffer.from(x.slice(2), "hex")
+      }
+    };
+    NotTagged = class {
+      then() {
+        notTagged();
+      }
+      catch() {
+        notTagged();
+      }
+      finally() {
+        notTagged();
+      }
+    };
+    Identifier = class extends NotTagged {
+      constructor(value) {
+        super();
+        this.value = escapeIdentifier(value);
+      }
+    };
+    Parameter = class extends NotTagged {
+      constructor(value, type, array) {
+        super();
+        this.value = value;
+        this.type = type;
+        this.array = array;
+      }
+    };
+    Builder = class extends NotTagged {
+      constructor(first, rest) {
+        super();
+        this.first = first;
+        this.rest = rest;
+      }
+      build(before, parameters, types2, options) {
+        const keyword = builders.map(([x, fn]) => ({ fn, i: before.search(x) })).sort((a, b2) => a.i - b2.i).pop();
+        return keyword.i === -1 ? escapeIdentifiers(this.first, options) : keyword.fn(this.first, this.rest, parameters, types2, options);
+      }
+    };
+    defaultHandlers = typeHandlers(types);
+    builders = Object.entries({
+      values,
+      in: (...xs) => {
+        const x = values(...xs);
+        return x === "()" ? "(null)" : x;
+      },
+      select,
+      as: select,
+      returning: select,
+      "\\(": select,
+      update(first, rest, parameters, types2, options) {
+        return (rest.length ? rest.flat() : Object.keys(first)).map(
+          (x) => escapeIdentifier(options.transform.column.to ? options.transform.column.to(x) : x) + "=" + stringifyValue("values", first[x], parameters, types2, options)
+        );
+      },
+      insert(first, rest, parameters, types2, options) {
+        const columns = rest.length ? rest.flat() : Object.keys(Array.isArray(first) ? first[0] : first);
+        return "(" + escapeIdentifiers(columns, options) + ")values" + valuesBuilder(Array.isArray(first) ? first : [first], parameters, types2, columns, options);
+      }
+    }).map(([x, fn]) => [new RegExp("((?:^|[\\s(])" + x + "(?:$|[\\s(]))(?![\\s\\S]*\\1)", "i"), fn]);
+    serializers = defaultHandlers.serializers;
+    parsers = defaultHandlers.parsers;
+    mergeUserTypes = function(types2) {
+      const user = typeHandlers(types2 || {});
+      return {
+        serializers: Object.assign({}, serializers, user.serializers),
+        parsers: Object.assign({}, parsers, user.parsers)
+      };
+    };
+    escapeIdentifier = function escape(str) {
+      return '"' + str.replace(/"/g, '""').replace(/\./g, '"."') + '"';
+    };
+    inferType = function inferType2(x) {
+      return x instanceof Parameter ? x.type : x instanceof Date ? 1184 : x instanceof Uint8Array ? 17 : x === true || x === false ? 16 : typeof x === "bigint" ? 20 : Array.isArray(x) ? inferType2(x[0]) : 0;
+    };
+    escapeBackslash = /\\/g;
+    escapeQuote = /"/g;
+    arraySerializer = function arraySerializer2(xs, serializer, options, typarray) {
+      if (Array.isArray(xs) === false)
+        return xs;
+      if (!xs.length)
+        return "{}";
+      const first = xs[0];
+      const delimiter = typarray === 1020 ? ";" : ",";
+      if (Array.isArray(first) && !first.type)
+        return "{" + xs.map((x) => arraySerializer2(x, serializer, options, typarray)).join(delimiter) + "}";
+      return "{" + xs.map((x) => {
+        if (x === void 0) {
+          x = options.transform.undefined;
+          if (x === void 0)
+            throw Errors.generic("UNDEFINED_VALUE", "Undefined values are not allowed");
+        }
+        return x === null ? "null" : '"' + arrayEscape(serializer ? serializer(x.type ? x.value : x) : "" + x) + '"';
+      }).join(delimiter) + "}";
+    };
+    arrayParserState = {
+      i: 0,
+      char: null,
+      str: "",
+      quoted: false,
+      last: 0
+    };
+    arrayParser = function arrayParser2(x, parser, typarray) {
+      arrayParserState.i = arrayParserState.last = 0;
+      return arrayParserLoop(arrayParserState, x, parser, typarray);
+    };
+    toCamel = (x) => {
+      let str = x[0];
+      for (let i = 1; i < x.length; i++)
+        str += x[i] === "_" ? x[++i].toUpperCase() : x[i];
+      return str;
+    };
+    toPascal = (x) => {
+      let str = x[0].toUpperCase();
+      for (let i = 1; i < x.length; i++)
+        str += x[i] === "_" ? x[++i].toUpperCase() : x[i];
+      return str;
+    };
+    toKebab = (x) => x.replace(/_/g, "-");
+    fromCamel = (x) => x.replace(/([A-Z])/g, "_$1").toLowerCase();
+    fromPascal = (x) => (x.slice(0, 1) + x.slice(1).replace(/([A-Z])/g, "_$1")).toLowerCase();
+    fromKebab = (x) => x.replace(/-/g, "_");
+    toCamel.column = { from: toCamel };
+    toCamel.value = { from: createJsonTransform(toCamel) };
+    fromCamel.column = { to: fromCamel };
+    camel = { ...toCamel };
+    camel.column.to = fromCamel;
+    toPascal.column = { from: toPascal };
+    toPascal.value = { from: createJsonTransform(toPascal) };
+    fromPascal.column = { to: fromPascal };
+    pascal = { ...toPascal };
+    pascal.column.to = fromPascal;
+    toKebab.column = { from: toKebab };
+    toKebab.value = { from: createJsonTransform(toKebab) };
+    fromKebab.column = { to: fromKebab };
+    kebab = { ...toKebab };
+    kebab.column.to = fromKebab;
+  }
+});
 
 // node_modules/postgres/src/result.js
-var Result = class extends Array {
-  constructor() {
-    super();
-    Object.defineProperties(this, {
-      count: { value: null, writable: true },
-      state: { value: null, writable: true },
-      command: { value: null, writable: true },
-      columns: { value: null, writable: true },
-      statement: { value: null, writable: true }
-    });
+var Result;
+var init_result = __esm({
+  "node_modules/postgres/src/result.js"() {
+    Result = class extends Array {
+      constructor() {
+        super();
+        Object.defineProperties(this, {
+          count: { value: null, writable: true },
+          state: { value: null, writable: true },
+          command: { value: null, writable: true },
+          columns: { value: null, writable: true },
+          statement: { value: null, writable: true }
+        });
+      }
+      static get [Symbol.species]() {
+        return Array;
+      }
+    };
   }
-  static get [Symbol.species]() {
-    return Array;
-  }
-};
+});
 
 // node_modules/postgres/src/queue.js
-var queue_default = Queue;
 function Queue(initial = []) {
   let xs = initial.slice();
   let index = 0;
@@ -580,68 +568,14 @@ function Queue(initial = []) {
     }
   };
 }
-
-// node_modules/postgres/src/bytes.js
-var size = 256;
-var buffer = Buffer.allocUnsafe(size);
-var messages = "BCcDdEFfHPpQSX".split("").reduce((acc, x) => {
-  const v = x.charCodeAt(0);
-  acc[x] = () => {
-    buffer[0] = v;
-    b.i = 5;
-    return b;
-  };
-  return acc;
-}, {});
-var b = Object.assign(reset, messages, {
-  N: String.fromCharCode(0),
-  i: 0,
-  inc(x) {
-    b.i += x;
-    return b;
-  },
-  str(x) {
-    const length = Buffer.byteLength(x);
-    fit(length);
-    b.i += buffer.write(x, b.i, length, "utf8");
-    return b;
-  },
-  i16(x) {
-    fit(2);
-    buffer.writeUInt16BE(x, b.i);
-    b.i += 2;
-    return b;
-  },
-  i32(x, i) {
-    if (i || i === 0) {
-      buffer.writeUInt32BE(x, i);
-      return b;
-    }
-    fit(4);
-    buffer.writeUInt32BE(x, b.i);
-    b.i += 4;
-    return b;
-  },
-  z(x) {
-    fit(x);
-    buffer.fill(0, b.i, b.i + x);
-    b.i += x;
-    return b;
-  },
-  raw(x) {
-    buffer = Buffer.concat([buffer.subarray(0, b.i), x]);
-    b.i = buffer.length;
-    return b;
-  },
-  end(at = 1) {
-    buffer.writeUInt32BE(b.i - at, at);
-    const out = buffer.subarray(0, b.i);
-    b.i = 0;
-    buffer = Buffer.allocUnsafe(size);
-    return out;
+var queue_default;
+var init_queue = __esm({
+  "node_modules/postgres/src/queue.js"() {
+    queue_default = Queue;
   }
 });
-var bytes_default = b;
+
+// node_modules/postgres/src/bytes.js
 function fit(x) {
   if (buffer.length - b.i < x) {
     const prev = buffer, length = prev.length;
@@ -653,60 +587,73 @@ function reset() {
   b.i = 0;
   return b;
 }
+var size, buffer, messages, b, bytes_default;
+var init_bytes = __esm({
+  "node_modules/postgres/src/bytes.js"() {
+    size = 256;
+    buffer = Buffer.allocUnsafe(size);
+    messages = "BCcDdEFfHPpQSX".split("").reduce((acc, x) => {
+      const v = x.charCodeAt(0);
+      acc[x] = () => {
+        buffer[0] = v;
+        b.i = 5;
+        return b;
+      };
+      return acc;
+    }, {});
+    b = Object.assign(reset, messages, {
+      N: String.fromCharCode(0),
+      i: 0,
+      inc(x) {
+        b.i += x;
+        return b;
+      },
+      str(x) {
+        const length = Buffer.byteLength(x);
+        fit(length);
+        b.i += buffer.write(x, b.i, length, "utf8");
+        return b;
+      },
+      i16(x) {
+        fit(2);
+        buffer.writeUInt16BE(x, b.i);
+        b.i += 2;
+        return b;
+      },
+      i32(x, i) {
+        if (i || i === 0) {
+          buffer.writeUInt32BE(x, i);
+          return b;
+        }
+        fit(4);
+        buffer.writeUInt32BE(x, b.i);
+        b.i += 4;
+        return b;
+      },
+      z(x) {
+        fit(x);
+        buffer.fill(0, b.i, b.i + x);
+        b.i += x;
+        return b;
+      },
+      raw(x) {
+        buffer = Buffer.concat([buffer.subarray(0, b.i), x]);
+        b.i = buffer.length;
+        return b;
+      },
+      end(at = 1) {
+        buffer.writeUInt32BE(b.i - at, at);
+        const out = buffer.subarray(0, b.i);
+        b.i = 0;
+        buffer = Buffer.allocUnsafe(size);
+        return out;
+      }
+    });
+    bytes_default = b;
+  }
+});
 
 // node_modules/postgres/src/connection.js
-var connection_default = Connection;
-var uid = 1;
-var Sync = bytes_default().S().end();
-var Flush = bytes_default().H().end();
-var SSLRequest = bytes_default().i32(8).i32(80877103).end(8);
-var ExecuteUnnamed = Buffer.concat([bytes_default().E().str(bytes_default.N).i32(0).end(), Sync]);
-var DescribeUnnamed = bytes_default().D().str("S").str(bytes_default.N).end();
-var noop = () => {
-};
-var retryRoutines = /* @__PURE__ */ new Set([
-  "FetchPreparedStatement",
-  "RevalidateCachedQuery",
-  "transformAssignedExpr"
-]);
-var errorFields = {
-  83: "severity_local",
-  // S
-  86: "severity",
-  // V
-  67: "code",
-  // C
-  77: "message",
-  // M
-  68: "detail",
-  // D
-  72: "hint",
-  // H
-  80: "position",
-  // P
-  112: "internal_position",
-  // p
-  113: "internal_query",
-  // q
-  87: "where",
-  // W
-  115: "schema_name",
-  // s
-  116: "table_name",
-  // t
-  99: "column_name",
-  // c
-  100: "data type_name",
-  // d
-  110: "constraint_name",
-  // n
-  70: "file",
-  // F
-  76: "line",
-  // L
-  82: "routine"
-  // R
-};
 function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose = noop } = {}) {
   const {
     sslnegotiation,
@@ -1493,10 +1440,76 @@ function timer(fn, seconds) {
     timer2 = null;
   }
 }
+var import_net, import_tls, import_crypto, import_stream, import_perf_hooks, connection_default, uid, Sync, Flush, SSLRequest, ExecuteUnnamed, DescribeUnnamed, noop, retryRoutines, errorFields;
+var init_connection = __esm({
+  "node_modules/postgres/src/connection.js"() {
+    import_net = __toESM(require("net"), 1);
+    import_tls = __toESM(require("tls"), 1);
+    import_crypto = __toESM(require("crypto"), 1);
+    import_stream = __toESM(require("stream"), 1);
+    import_perf_hooks = require("perf_hooks");
+    init_types();
+    init_errors();
+    init_result();
+    init_queue();
+    init_query();
+    init_bytes();
+    connection_default = Connection;
+    uid = 1;
+    Sync = bytes_default().S().end();
+    Flush = bytes_default().H().end();
+    SSLRequest = bytes_default().i32(8).i32(80877103).end(8);
+    ExecuteUnnamed = Buffer.concat([bytes_default().E().str(bytes_default.N).i32(0).end(), Sync]);
+    DescribeUnnamed = bytes_default().D().str("S").str(bytes_default.N).end();
+    noop = () => {
+    };
+    retryRoutines = /* @__PURE__ */ new Set([
+      "FetchPreparedStatement",
+      "RevalidateCachedQuery",
+      "transformAssignedExpr"
+    ]);
+    errorFields = {
+      83: "severity_local",
+      // S
+      86: "severity",
+      // V
+      67: "code",
+      // C
+      77: "message",
+      // M
+      68: "detail",
+      // D
+      72: "hint",
+      // H
+      80: "position",
+      // P
+      112: "internal_position",
+      // p
+      113: "internal_query",
+      // q
+      87: "where",
+      // W
+      115: "schema_name",
+      // s
+      116: "table_name",
+      // t
+      99: "column_name",
+      // c
+      100: "data type_name",
+      // d
+      110: "constraint_name",
+      // n
+      70: "file",
+      // F
+      76: "line",
+      // L
+      82: "routine"
+      // R
+    };
+  }
+});
 
 // node_modules/postgres/src/subscribe.js
-var noop2 = () => {
-};
 function Subscribe(postgres2, options) {
   const subscribers = /* @__PURE__ */ new Map(), slot = "postgresjs_" + Math.random().toString(36).slice(2), state = {};
   let connection2, stream, ended = false;
@@ -1705,9 +1718,15 @@ function parseEvent(x) {
   const [, command, path, key] = xs;
   return (command || "*") + (path ? ":" + (path.indexOf(".") === -1 ? "public." + path : path) : "") + (key ? "=" + key : "");
 }
+var noop2;
+var init_subscribe = __esm({
+  "node_modules/postgres/src/subscribe.js"() {
+    noop2 = () => {
+    };
+  }
+});
 
 // node_modules/postgres/src/large.js
-var import_stream2 = __toESM(require("stream"), 1);
 function largeObject(sql2, oid, mode = 131072 | 262144) {
   return new Promise(async (resolve, reject) => {
     await sql2.begin(async (sql3) => {
@@ -1771,28 +1790,14 @@ function largeObject(sql2, oid, mode = 131072 | 262144) {
     }).catch(reject);
   });
 }
-
-// node_modules/postgres/src/index.js
-Object.assign(Postgres, {
-  PostgresError,
-  toPascal,
-  pascal,
-  toCamel,
-  camel,
-  toKebab,
-  kebab,
-  fromPascal,
-  fromCamel,
-  fromKebab,
-  BigInt: {
-    to: 20,
-    from: [20],
-    parse: (x) => BigInt(x),
-    // eslint-disable-line
-    serialize: (x) => x.toString()
+var import_stream2;
+var init_large = __esm({
+  "node_modules/postgres/src/large.js"() {
+    import_stream2 = __toESM(require("stream"), 1);
   }
 });
-var src_default = Postgres;
+
+// node_modules/postgres/src/index.js
 function Postgres(a, b2) {
   const options = parseOptions(a, b2), subscribe = options.no_subscribe || Subscribe(Postgres, { ...options });
   let ending = false;
@@ -2174,9 +2179,42 @@ function osUsername() {
     return process.env.USERNAME || process.env.USER || process.env.LOGNAME;
   }
 }
+var import_os, import_fs, src_default;
+var init_src = __esm({
+  "node_modules/postgres/src/index.js"() {
+    import_os = __toESM(require("os"), 1);
+    import_fs = __toESM(require("fs"), 1);
+    init_types();
+    init_connection();
+    init_query();
+    init_queue();
+    init_errors();
+    init_subscribe();
+    init_large();
+    Object.assign(Postgres, {
+      PostgresError,
+      toPascal,
+      pascal,
+      toCamel,
+      camel,
+      toKebab,
+      kebab,
+      fromPascal,
+      fromCamel,
+      fromKebab,
+      BigInt: {
+        to: 20,
+        from: [20],
+        parse: (x) => BigInt(x),
+        // eslint-disable-line
+        serialize: (x) => x.toString()
+      }
+    });
+    src_default = Postgres;
+  }
+});
 
 // server/db.ts
-var _sql = null;
 function sql() {
   if (!_sql) {
     const url = process.env.DATABASE_URL;
@@ -2197,30 +2235,6 @@ function sql() {
   }
   return _sql;
 }
-var SOURCE_TABLES = {
-  event: ["event_name", "history_start", "history_end", "event_starts_at", "event_ends_at", "timezone", "currency", "fictional"],
-  targets: ["effective_at", "identified_external_people_goal", "registration_goal", "unique_external_visitors_goal", "marketing_budget_inr", "target_version"],
-  campaigns: ["campaign_name", "channel", "target_audience", "objective", "owner_name", "created_at", "planned_start_at", "planned_end_at", "campaign_id", "owner_id"],
-  daily_marketing: ["campaign_name", "owner_name", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform", "activity_id", "campaign_id", "owner_id"],
-  people: ["person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_name", "owner_name", "person_id", "first_campaign_id", "owner_id"],
-  interactions: ["person_name", "campaign_name", "owner_name", "occurred_at", "event_type", "detail", "interaction_id", "person_id", "campaign_id", "owner_id"],
-  registrations: ["person_name", "campaign_name", "owner_name", "registered_at", "registration_id", "person_id", "campaign_id", "owner_id"],
-  registration_history: ["person_name", "campaign_name", "owner_name", "effective_at", "status", "history_id", "registration_id", "person_id", "campaign_id", "owner_id"],
-  checkins: ["person_name", "campaign_name", "owner_name", "occurred_at", "result", "verification", "source", "event_id", "person_id", "registration_id", "campaign_id", "owner_id"]
-};
-var INT_COLS = /* @__PURE__ */ new Set([
-  "identified_external_people_goal",
-  "registration_goal",
-  "unique_external_visitors_goal",
-  "marketing_budget_inr",
-  "impressions",
-  "clicks",
-  "reported_reach",
-  "landing_page_sessions",
-  "registration_starts",
-  "marketing_spend_inr"
-]);
-var CAMPAIGN_APP_COLS = ["status", "plan_spend_inr", "target_cpr_inr", "hard_stop_cpr_inr", "expected_showup", "assumed_cpv_inr", "elasticity_override", "notes"];
 function schemaSQL() {
   const parts = [];
   for (const [t, cols] of Object.entries(SOURCE_TABLES)) {
@@ -2252,31 +2266,47 @@ function schemaSQL() {
   parts.push(`create index if not exists idx_rh_reg on registration_history(registration_id);`);
   return parts.join("\n");
 }
-var schemaReady = false;
 async function ensureSchema() {
   if (schemaReady) return;
   const s = sql();
   await s.unsafe(schemaSQL());
   schemaReady = true;
 }
+var _sql, SOURCE_TABLES, INT_COLS, CAMPAIGN_APP_COLS, schemaReady;
+var init_db = __esm({
+  "server/db.ts"() {
+    "use strict";
+    init_src();
+    _sql = null;
+    SOURCE_TABLES = {
+      event: ["event_name", "history_start", "history_end", "event_starts_at", "event_ends_at", "timezone", "currency", "fictional"],
+      targets: ["effective_at", "identified_external_people_goal", "registration_goal", "unique_external_visitors_goal", "marketing_budget_inr", "target_version"],
+      campaigns: ["campaign_name", "channel", "target_audience", "objective", "owner_name", "created_at", "planned_start_at", "planned_end_at", "campaign_id", "owner_id"],
+      daily_marketing: ["campaign_name", "owner_name", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform", "activity_id", "campaign_id", "owner_id"],
+      people: ["person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_name", "owner_name", "person_id", "first_campaign_id", "owner_id"],
+      interactions: ["person_name", "campaign_name", "owner_name", "occurred_at", "event_type", "detail", "interaction_id", "person_id", "campaign_id", "owner_id"],
+      registrations: ["person_name", "campaign_name", "owner_name", "registered_at", "registration_id", "person_id", "campaign_id", "owner_id"],
+      registration_history: ["person_name", "campaign_name", "owner_name", "effective_at", "status", "history_id", "registration_id", "person_id", "campaign_id", "owner_id"],
+      checkins: ["person_name", "campaign_name", "owner_name", "occurred_at", "result", "verification", "source", "event_id", "person_id", "registration_id", "campaign_id", "owner_id"]
+    };
+    INT_COLS = /* @__PURE__ */ new Set([
+      "identified_external_people_goal",
+      "registration_goal",
+      "unique_external_visitors_goal",
+      "marketing_budget_inr",
+      "impressions",
+      "clicks",
+      "reported_reach",
+      "landing_page_sessions",
+      "registration_starts",
+      "marketing_spend_inr"
+    ]);
+    CAMPAIGN_APP_COLS = ["status", "plan_spend_inr", "target_cpr_inr", "hard_stop_cpr_inr", "expected_showup", "assumed_cpv_inr", "elasticity_override", "notes"];
+    schemaReady = false;
+  }
+});
 
 // lib/defaults.ts
-var DEFAULT_SETTINGS = {
-  elasticity: { base: 0.6, stretch: 0.8, downside: 0.4 },
-  showup_lift_pts: { base: 0.04, stretch: 0.08, downside: 0 },
-  gate_recovery_share: { base: 0.5, stretch: 1, downside: 0 },
-  walkins_multiplier: { base: 1, stretch: 1.5, downside: 1 },
-  plan_budget_inr: 3e5,
-  plan_target_visitors: 2600,
-  stop_multiplier: 1.5,
-  consecutive_stop_weeks: 2,
-  projection_alert_pct: 0.1,
-  registration_close_date: null,
-  expected_walkins_current: 0,
-  default_showup: null,
-  showup_program_spend_inr: 2e4,
-  window_weeks: 4
-};
 function mergeSettings(s) {
   const d = DEFAULT_SETTINGS;
   const o = { ...d, ...s || {} };
@@ -2285,6 +2315,28 @@ function mergeSettings(s) {
   }
   return o;
 }
+var DEFAULT_SETTINGS;
+var init_defaults = __esm({
+  "lib/defaults.ts"() {
+    "use strict";
+    DEFAULT_SETTINGS = {
+      elasticity: { base: 0.6, stretch: 0.8, downside: 0.4 },
+      showup_lift_pts: { base: 0.04, stretch: 0.08, downside: 0 },
+      gate_recovery_share: { base: 0.5, stretch: 1, downside: 0 },
+      walkins_multiplier: { base: 1, stretch: 1.5, downside: 1 },
+      plan_budget_inr: 3e5,
+      plan_target_visitors: 2600,
+      stop_multiplier: 1.5,
+      consecutive_stop_weeks: 2,
+      projection_alert_pct: 0.1,
+      registration_close_date: null,
+      expected_walkins_current: 0,
+      default_showup: null,
+      showup_program_spend_inr: 2e4,
+      window_weeks: 4
+    };
+  }
+});
 
 // lib/engine.ts
 function dedupe(rows, key) {
@@ -2306,8 +2358,6 @@ function dedupe(rows, key) {
   }
   return [out, d];
 }
-var num = (v) => v === null || v === void 0 || v === "" ? 0 : Number(v);
-var ts = (v) => v ? String(v).replace(" ", "T") : "";
 function prepare(raw) {
   const dupes = {};
   const dd = (name, key) => {
@@ -2342,20 +2392,9 @@ function prepare(raw) {
     campaignName
   };
 }
-var cutoff = (d) => `${d}T23:59:59`;
-var dayNum = (d) => Math.floor(Date.parse(d.slice(0, 10) + "T00:00:00Z") / 864e5);
-var fromDayNum = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
-var addDays = (d, k) => fromDayNum(dayNum(d) + k);
-var weekStart = (d) => {
-  const n = dayNum(d);
-  const dow = (new Date(n * 864e5).getUTCDay() + 6) % 7;
-  return fromDayNum(n - dow);
-};
 function defaultAsOf(P) {
   return String(P.event.history_end || "").slice(0, 10) || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
 }
-var eventStartDate = (P) => String(P.event.event_starts_at || "").slice(0, 10);
-var eventEndDate = (P) => String(P.event.event_ends_at || "").slice(0, 10);
 function snapshot(P, asOf) {
   const c = cutoff(asOf);
   const daily = P.daily.filter((r) => String(r.activity_date).slice(0, 10) <= asOf);
@@ -2375,10 +2414,6 @@ function snapshot(P, asOf) {
   const tgts = P.targets.filter((t) => ts(t.effective_at) <= c);
   return { asOf, c, daily, people, interactions, regs, regsAll, checkins, verified, visitorIds, target: tgts.length ? tgts[tgts.length - 1] : null };
 }
-var uniq = (rows, k) => new Set(rows.map((r) => r[k])).size;
-var sum = (rows, k) => rows.reduce((s, r) => s + num(r[k]), 0);
-var ratio = (a, b2) => b2 ? a / b2 : null;
-var round = (x, d = 1) => x === null || !isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d;
 function totals(P, asOf) {
   const S2 = snapshot(P, asOf);
   const ext = S2.people.filter((p) => p.person_type === "external");
@@ -2839,13 +2874,6 @@ function planner(P, overrides, settingsOverride) {
     ]
   };
 }
-var QUERY_TABLES = {
-  daily_marketing: { time: "activity_date", columns: ["campaign_id", "campaign_name", "owner_name", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform"], describe: "Daily anonymous campaign activity and net spend (deduplicated)." },
-  people: { time: "first_seen_at", columns: ["person_id", "person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_id", "first_campaign_name"], describe: "Identified people (one row per person)." },
-  interactions: { time: "occurred_at", columns: ["interaction_id", "person_id", "campaign_id", "campaign_name", "occurred_at", "event_type"], describe: "Identified engagement actions: page_visit, brochure_download, registration_start, event_question_submitted, nurture_email_sent/opened/clicked, opted_out." },
-  registrations: { time: "registered_at", columns: ["registration_id", "person_id", "person_type", "campaign_id", "campaign_name", "registered_at", "status", "visited"], describe: "Registrations with person_type, latest status as of the date, and whether the person became a verified visitor by then." },
-  checkins: { time: "occurred_at", columns: ["event_id", "person_id", "person_type", "registration_id", "campaign_id", "campaign_name", "occurred_at", "result", "verification", "source"], describe: "Gate admission events (deduplicated) with person_type." }
-};
 function query(P, spec) {
   const def = QUERY_TABLES[spec.table];
   if (!def) return { error: `Unknown table '${spec.table}'. Available: ${Object.keys(QUERY_TABLES).join(", ")}` };
@@ -2944,21 +2972,39 @@ function query(P, spec) {
     note: spec.table === "checkins" || spec.table === "registrations" ? "Rows are deduplicated by source ID. Filter person_type = external and, for attendance, result = admitted and verification = verified to match the official counts." : "Rows are deduplicated by source ID."
   };
 }
+var num, ts, cutoff, dayNum, fromDayNum, addDays, weekStart, eventStartDate, eventEndDate, uniq, sum, ratio, round, QUERY_TABLES;
+var init_engine = __esm({
+  "lib/engine.ts"() {
+    "use strict";
+    init_defaults();
+    num = (v) => v === null || v === void 0 || v === "" ? 0 : Number(v);
+    ts = (v) => v ? String(v).replace(" ", "T") : "";
+    cutoff = (d) => `${d}T23:59:59`;
+    dayNum = (d) => Math.floor(Date.parse(d.slice(0, 10) + "T00:00:00Z") / 864e5);
+    fromDayNum = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
+    addDays = (d, k) => fromDayNum(dayNum(d) + k);
+    weekStart = (d) => {
+      const n = dayNum(d);
+      const dow = (new Date(n * 864e5).getUTCDay() + 6) % 7;
+      return fromDayNum(n - dow);
+    };
+    eventStartDate = (P) => String(P.event.event_starts_at || "").slice(0, 10);
+    eventEndDate = (P) => String(P.event.event_ends_at || "").slice(0, 10);
+    uniq = (rows, k) => new Set(rows.map((r) => r[k])).size;
+    sum = (rows, k) => rows.reduce((s, r) => s + num(r[k]), 0);
+    ratio = (a, b2) => b2 ? a / b2 : null;
+    round = (x, d = 1) => x === null || !isFinite(x) ? null : Math.round(x * 10 ** d) / 10 ** d;
+    QUERY_TABLES = {
+      daily_marketing: { time: "activity_date", columns: ["campaign_id", "campaign_name", "owner_name", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform"], describe: "Daily anonymous campaign activity and net spend (deduplicated)." },
+      people: { time: "first_seen_at", columns: ["person_id", "person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_id", "first_campaign_name"], describe: "Identified people (one row per person)." },
+      interactions: { time: "occurred_at", columns: ["interaction_id", "person_id", "campaign_id", "campaign_name", "occurred_at", "event_type"], describe: "Identified engagement actions: page_visit, brochure_download, registration_start, event_question_submitted, nurture_email_sent/opened/clicked, opted_out." },
+      registrations: { time: "registered_at", columns: ["registration_id", "person_id", "person_type", "campaign_id", "campaign_name", "registered_at", "status", "visited"], describe: "Registrations with person_type, latest status as of the date, and whether the person became a verified visitor by then." },
+      checkins: { time: "occurred_at", columns: ["event_id", "person_id", "person_type", "registration_id", "campaign_id", "campaign_name", "occurred_at", "result", "verification", "source"], describe: "Gate admission events (deduplicated) with person_type." }
+    };
+  }
+});
 
 // server/store.ts
-var cache = null;
-var lastLoadMs = 0;
-var SELECT_COLS = {
-  event: SOURCE_TABLES.event,
-  targets: SOURCE_TABLES.targets,
-  campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS],
-  daily_marketing: ["activity_id", "campaign_id", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform"],
-  people: ["person_id", "person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_id"],
-  interactions: ["interaction_id", "person_id", "campaign_id", "occurred_at", "event_type"],
-  registrations: ["registration_id", "person_id", "campaign_id", "registered_at"],
-  registration_history: ["history_id", "registration_id", "effective_at", "status"],
-  checkins: ["event_id", "person_id", "registration_id", "campaign_id", "occurred_at", "result", "verification", "source"]
-};
 async function getVersion() {
   const r = await sql()`select value from app_meta where key = 'version'`;
   return r.length ? Number(r[0].value) : 0;
@@ -2993,6 +3039,28 @@ function normalise(r) {
   }
   return o;
 }
+var cache, lastLoadMs, SELECT_COLS;
+var init_store = __esm({
+  "server/store.ts"() {
+    "use strict";
+    init_db();
+    init_engine();
+    init_defaults();
+    cache = null;
+    lastLoadMs = 0;
+    SELECT_COLS = {
+      event: SOURCE_TABLES.event,
+      targets: SOURCE_TABLES.targets,
+      campaigns: [...SOURCE_TABLES.campaigns, ...CAMPAIGN_APP_COLS],
+      daily_marketing: ["activity_id", "campaign_id", "activity_date", "impressions", "clicks", "reported_reach", "landing_page_sessions", "registration_starts", "marketing_spend_inr", "platform"],
+      people: ["person_id", "person_name", "person_type", "first_seen_at", "first_touch_source", "first_campaign_id"],
+      interactions: ["interaction_id", "person_id", "campaign_id", "occurred_at", "event_type"],
+      registrations: ["registration_id", "person_id", "campaign_id", "registered_at"],
+      registration_history: ["history_id", "registration_id", "effective_at", "status"],
+      checkins: ["event_id", "person_id", "registration_id", "campaign_id", "occurred_at", "result", "verification", "source"]
+    };
+  }
+});
 
 // lib/calc.ts
 function calculate(expr) {
@@ -3113,59 +3181,13 @@ function calculate(expr) {
   if (!Number.isFinite(v)) throw new Error("Result is not a finite number");
   return v;
 }
+var init_calc = __esm({
+  "lib/calc.ts"() {
+    "use strict";
+  }
+});
 
 // server/copilot.ts
-var S = (type, description, extra = {}) => ({ type, ...description ? { description } : {}, ...extra });
-var OBJ = (properties, required = []) => Object.keys(properties).length ? { type: "OBJECT", properties, ...required.length ? { required } : {} } : void 0;
-var AS_OF = S("STRING", "Snapshot date YYYY-MM-DD (end of day IST). Omit for the latest date in the data.");
-var CAMPAIGN_FIELDS = ["status", "plan_spend_inr", "target_cpr_inr", "hard_stop_cpr_inr", "expected_showup", "owner_name", "notes"];
-var TOOLS = [
-  { name: "get_overview", description: "Headline numbers on a date: identified, registered, confirmed, verified visitors, spend vs targets and budget, plus projected final visitors and current scale/change/stop calls.", parameters: OBJ({ as_of: AS_OF }) },
-  { name: "get_campaign_performance", description: "Per-campaign funnel, conversion rates, show-up, cost per identified/registration/visitor and share of spend vs share of visitors on a date.", parameters: OBJ({ as_of: AS_OF, campaign: S("STRING", "Optional campaign id (C01..) or name to return just one campaign") }) },
-  { name: "get_weekly_performance", description: "Week-by-week spend, registrations, single-week and rolling-window cost per registration against target, with the scale/change/stop band, for one campaign.", parameters: OBJ({ campaign: S("STRING", "Campaign id or name"), as_of: AS_OF }, ["campaign"]) },
-  { name: "get_recommendations", description: "Scale / change / stop / hold call for every campaign on a date, with the rule and numbers behind each call.", parameters: OBJ({ as_of: AS_OF }) },
-  { name: "diagnose_funnel", description: "Diagnosis: stage conversion rates by campaign with the bottleneck stage, engagement signals vs show-up, show-up by registration lead time, opt-outs, spend saturation (first vs second half cost per registration), gate losses and peak entry hour.", parameters: OBJ({ as_of: AS_OF }) },
-  { name: "get_data_quality", description: "How raw source rows become counted numbers: duplicates removed, excluded people types, unverified/denied/pending check-ins, repeat admissions, vendor credits, unknown IDs.", parameters: OBJ({}) },
-  { name: "get_targets_and_settings", description: "Target versions with dates, budget, campaign plan settings (plan spend, target cost per registration, hard stop, expected show-up, owner, status) and model settings.", parameters: OBJ({}) },
-  { name: "simulate_plan", description: "Next-edition planner: projected visitors (downside/base/stretch) for a budget allocation. Visitors scale with (plan spend \xF7 last year's spend)^elasticity per campaign, plus show-up lift, gate recovery and walk-ins. Pass only the campaigns whose spend you want to change.", parameters: OBJ({
-    spend_changes: S("ARRAY", "Campaign spend overrides", { items: OBJ({ campaign_id: S("STRING"), plan_spend_inr: S("NUMBER") }, ["campaign_id", "plan_spend_inr"]) }),
-    base_elasticity: S("NUMBER", "Optional override of the base-case elasticity")
-  }) },
-  { name: "query_data", description: `Flexible count/sum/average over deduplicated records for questions the other tools do not cover. Tables: ${Object.entries(QUERY_TABLES).map(([k, v]) => `${k} (${v.describe} Columns: ${v.columns.join(", ")}${v.time ? ", plus derived date, hour, week_start" : ""})`).join(" | ")}`, parameters: OBJ({
-    table: S("STRING", "One of: " + Object.keys(QUERY_TABLES).join(", ")),
-    filters: S("ARRAY", "Filters, all must match", { items: OBJ({ column: S("STRING"), op: S("STRING", "One of = != > >= < <= in contains is_null not_null"), value: S("STRING", "Value as text; for in, comma-separated") }, ["column", "op"]) }),
-    group_by: S("ARRAY", "Columns to group by", { items: S("STRING") }),
-    metric_fn: S("STRING", "count, count_distinct, sum, avg, min or max. Default count."),
-    metric_column: S("STRING", "Column for the metric (count_distinct defaults to person_id)"),
-    as_of: AS_OF,
-    limit: S("INTEGER", "Max groups to return (default 50)")
-  }, ["table"]) },
-  { name: "calculate", description: "Exact arithmetic. Use for every derived number (ratios, differences, percentages, what-ifs). Plain numbers only, no thousands separators. Supports + - * / ^ % ( ) round(x, d) min(a, b) max(a, b) abs sqrt.", parameters: OBJ({ expression: S("STRING") }, ["expression"]) },
-  { name: "list_tasks", description: "Tasks in the management tool, optionally filtered.", parameters: OBJ({ status: S("STRING", "todo, in_progress, done or blocked"), owner_name: S("STRING"), campaign_id: S("STRING") }) },
-  { name: "propose_task", description: "Propose a new task. Nothing is saved until the user clicks Confirm in the app.", parameters: OBJ({
-    title: S("STRING"),
-    description: S("STRING", "What to do and the evidence behind it"),
-    owner_name: S("STRING", "Usually the campaign owner"),
-    due_date: S("STRING", "YYYY-MM-DD"),
-    campaign_id: S("STRING"),
-    priority: S("STRING", "low, medium or high"),
-    reason: S("STRING", "One line: the data that justifies it")
-  }, ["title", "reason"]) },
-  { name: "propose_campaign_change", description: `Propose changing one campaign setting (${CAMPAIGN_FIELDS.join(", ")}). Nothing is saved until the user confirms.`, parameters: OBJ({
-    campaign_id: S("STRING"),
-    field: S("STRING", CAMPAIGN_FIELDS.join(", ")),
-    new_value: S("STRING"),
-    reason: S("STRING")
-  }, ["campaign_id", "field", "new_value", "reason"]) },
-  { name: "propose_task_update", description: "Propose changing an existing task (status, owner_name, due_date or priority). Needs user confirmation.", parameters: OBJ({
-    row_id: S("INTEGER"),
-    status: S("STRING"),
-    owner_name: S("STRING"),
-    due_date: S("STRING"),
-    priority: S("STRING"),
-    reason: S("STRING")
-  }, ["row_id", "reason"]) }
-];
 function findCampaign(P, ref) {
   if (!ref) return null;
   const r = String(ref).toLowerCase();
@@ -3283,7 +3305,6 @@ HOW TO ANSWER
 8. Follow-ups refer to the conversation so far; keep the same date and campaign unless the user changes them.
 9. Be concise: a direct answer first, then up to 5 short bullets with the numbers. Indian number formatting with \u20B9 (for example \u20B92,74,000). No tables wider than 4 columns.`;
 }
-var modelCache = null;
 async function candidateModels(apiKey, preferred) {
   const list = [];
   if (preferred) list.push(preferred);
@@ -3299,11 +3320,11 @@ async function candidateModels(apiKey, preferred) {
   list.push("gemini-2.5-flash");
   return list.filter((m, i, a) => a.indexOf(m) === i);
 }
-var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-var TRANSIENT = /* @__PURE__ */ new Set([500, 502, 503, 504]);
 function geminiLLM(apiKey, model) {
   let pinned = null;
+  const log = [];
   return {
+    log,
     async generate({ system, contents, tools, final, deadline }) {
       const models = pinned ? [pinned] : (await candidateModels(apiKey, model)).slice(0, 6);
       const tried = [];
@@ -3313,8 +3334,9 @@ function geminiLLM(apiKey, model) {
         for (let attempt = 0; attempt < 3; attempt++) {
           if (left() < 4e3) throw new Error("TIME_UP");
           const thinkingConfig = /2\.5/.test(m) ? { thinkingBudget: 512 } : { thinkingLevel: "low" };
+          const t0 = Date.now();
           const ctrl = new AbortController();
-          const timer2 = setTimeout(() => ctrl.abort(), Math.max(3e3, left() - 2e3));
+          const timer2 = setTimeout(() => ctrl.abort(), Math.max(3e3, Math.min(pinned ? 4e4 : 22e3, left() - 2e3)));
           let r;
           try {
             r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -3331,10 +3353,18 @@ function geminiLLM(apiKey, model) {
             });
           } catch (e) {
             clearTimeout(timer2);
-            if (e?.name === "AbortError") throw new Error("TIME_UP");
+            log.push({ model: m, status: e?.name === "AbortError" ? "timeout" : "network error", ms: Date.now() - t0 });
+            if (e?.name === "AbortError") {
+              if (!pinned && left() > 8e3) {
+                tried.push(`${m} busy`);
+                break;
+              }
+              throw new Error("TIME_UP");
+            }
             throw e;
           }
           clearTimeout(timer2);
+          log.push({ model: m, status: r.status, ms: Date.now() - t0 });
           const j = await r.json().catch(() => ({}));
           if (r.ok) {
             const cand = j?.candidates?.[0];
@@ -3409,18 +3439,111 @@ async function chat(history, message, llm, preloaded, budgetMs = 5e4) {
   }
   return { reply: "I needed too many steps to answer that. Try a narrower question.", actions, trace };
 }
+var S, OBJ, AS_OF, CAMPAIGN_FIELDS, TOOLS, modelCache, sleep, TRANSIENT;
+var init_copilot = __esm({
+  "server/copilot.ts"() {
+    "use strict";
+    init_store();
+    init_engine();
+    init_calc();
+    S = (type, description, extra = {}) => ({ type, ...description ? { description } : {}, ...extra });
+    OBJ = (properties, required = []) => Object.keys(properties).length ? { type: "OBJECT", properties, ...required.length ? { required } : {} } : void 0;
+    AS_OF = S("STRING", "Snapshot date YYYY-MM-DD (end of day IST). Omit for the latest date in the data.");
+    CAMPAIGN_FIELDS = ["status", "plan_spend_inr", "target_cpr_inr", "hard_stop_cpr_inr", "expected_showup", "owner_name", "notes"];
+    TOOLS = [
+      { name: "get_overview", description: "Headline numbers on a date: identified, registered, confirmed, verified visitors, spend vs targets and budget, plus projected final visitors and current scale/change/stop calls.", parameters: OBJ({ as_of: AS_OF }) },
+      { name: "get_campaign_performance", description: "Per-campaign funnel, conversion rates, show-up, cost per identified/registration/visitor and share of spend vs share of visitors on a date.", parameters: OBJ({ as_of: AS_OF, campaign: S("STRING", "Optional campaign id (C01..) or name to return just one campaign") }) },
+      { name: "get_weekly_performance", description: "Week-by-week spend, registrations, single-week and rolling-window cost per registration against target, with the scale/change/stop band, for one campaign.", parameters: OBJ({ campaign: S("STRING", "Campaign id or name"), as_of: AS_OF }, ["campaign"]) },
+      { name: "get_recommendations", description: "Scale / change / stop / hold call for every campaign on a date, with the rule and numbers behind each call.", parameters: OBJ({ as_of: AS_OF }) },
+      { name: "diagnose_funnel", description: "Diagnosis: stage conversion rates by campaign with the bottleneck stage, engagement signals vs show-up, show-up by registration lead time, opt-outs, spend saturation (first vs second half cost per registration), gate losses and peak entry hour.", parameters: OBJ({ as_of: AS_OF }) },
+      { name: "get_data_quality", description: "How raw source rows become counted numbers: duplicates removed, excluded people types, unverified/denied/pending check-ins, repeat admissions, vendor credits, unknown IDs.", parameters: OBJ({}) },
+      { name: "get_targets_and_settings", description: "Target versions with dates, budget, campaign plan settings (plan spend, target cost per registration, hard stop, expected show-up, owner, status) and model settings.", parameters: OBJ({}) },
+      { name: "simulate_plan", description: "Next-edition planner: projected visitors (downside/base/stretch) for a budget allocation. Visitors scale with (plan spend \xF7 last year's spend)^elasticity per campaign, plus show-up lift, gate recovery and walk-ins. Pass only the campaigns whose spend you want to change.", parameters: OBJ({
+        spend_changes: S("ARRAY", "Campaign spend overrides", { items: OBJ({ campaign_id: S("STRING"), plan_spend_inr: S("NUMBER") }, ["campaign_id", "plan_spend_inr"]) }),
+        base_elasticity: S("NUMBER", "Optional override of the base-case elasticity")
+      }) },
+      { name: "query_data", description: `Flexible count/sum/average over deduplicated records for questions the other tools do not cover. Tables: ${Object.entries(QUERY_TABLES).map(([k, v]) => `${k} (${v.describe} Columns: ${v.columns.join(", ")}${v.time ? ", plus derived date, hour, week_start" : ""})`).join(" | ")}`, parameters: OBJ({
+        table: S("STRING", "One of: " + Object.keys(QUERY_TABLES).join(", ")),
+        filters: S("ARRAY", "Filters, all must match", { items: OBJ({ column: S("STRING"), op: S("STRING", "One of = != > >= < <= in contains is_null not_null"), value: S("STRING", "Value as text; for in, comma-separated") }, ["column", "op"]) }),
+        group_by: S("ARRAY", "Columns to group by", { items: S("STRING") }),
+        metric_fn: S("STRING", "count, count_distinct, sum, avg, min or max. Default count."),
+        metric_column: S("STRING", "Column for the metric (count_distinct defaults to person_id)"),
+        as_of: AS_OF,
+        limit: S("INTEGER", "Max groups to return (default 50)")
+      }, ["table"]) },
+      { name: "calculate", description: "Exact arithmetic. Use for every derived number (ratios, differences, percentages, what-ifs). Plain numbers only, no thousands separators. Supports + - * / ^ % ( ) round(x, d) min(a, b) max(a, b) abs sqrt.", parameters: OBJ({ expression: S("STRING") }, ["expression"]) },
+      { name: "list_tasks", description: "Tasks in the management tool, optionally filtered.", parameters: OBJ({ status: S("STRING", "todo, in_progress, done or blocked"), owner_name: S("STRING"), campaign_id: S("STRING") }) },
+      { name: "propose_task", description: "Propose a new task. Nothing is saved until the user clicks Confirm in the app.", parameters: OBJ({
+        title: S("STRING"),
+        description: S("STRING", "What to do and the evidence behind it"),
+        owner_name: S("STRING", "Usually the campaign owner"),
+        due_date: S("STRING", "YYYY-MM-DD"),
+        campaign_id: S("STRING"),
+        priority: S("STRING", "low, medium or high"),
+        reason: S("STRING", "One line: the data that justifies it")
+      }, ["title", "reason"]) },
+      { name: "propose_campaign_change", description: `Propose changing one campaign setting (${CAMPAIGN_FIELDS.join(", ")}). Nothing is saved until the user confirms.`, parameters: OBJ({
+        campaign_id: S("STRING"),
+        field: S("STRING", CAMPAIGN_FIELDS.join(", ")),
+        new_value: S("STRING"),
+        reason: S("STRING")
+      }, ["campaign_id", "field", "new_value", "reason"]) },
+      { name: "propose_task_update", description: "Propose changing an existing task (status, owner_name, due_date or priority). Needs user confirmation.", parameters: OBJ({
+        row_id: S("INTEGER"),
+        status: S("STRING"),
+        owner_name: S("STRING"),
+        due_date: S("STRING"),
+        priority: S("STRING"),
+        reason: S("STRING")
+      }, ["row_id", "reason"]) }
+    ];
+    modelCache = null;
+    sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    TRANSIENT = /* @__PURE__ */ new Set([500, 502, 503, 504]);
+  }
+});
+
+// functions/chat.ts
+var chat_exports = {};
+__export(chat_exports, {
+  default: () => chat_default
+});
+module.exports = __toCommonJS(chat_exports);
+
+// server/vercel.ts
+function wrap(fn, method) {
+  return async (req, res) => {
+    try {
+      if (req.method !== method) {
+        res.status(405).json({ error: `Use ${method}` });
+        return;
+      }
+      const input = method === "GET" ? req.query : typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body;
+      const out = await fn(input, req);
+      res.status(out.status).json(out.body);
+    } catch (e) {
+      console.error(e);
+      res.status(500).json({ error: String(e?.message || e) });
+    }
+  };
+}
 
 // server/chatHandler.ts
+init_copilot();
 async function chatHandler(body) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return { status: 503, body: { error: "The copilot is not configured: add GEMINI_API_KEY (free from Google AI Studio) to the environment variables." } };
   const message = String(body?.message || "").slice(0, 4e3);
   if (!message) return { status: 400, body: { error: "Empty message" } };
   const history = Array.isArray(body?.history) ? body.history.filter((t) => (t.role === "user" || t.role === "model") && typeof t.text === "string") : [];
+  const llm = geminiLLM(key, process.env.GEMINI_MODEL);
   try {
-    return { status: 200, body: await chat(history, message, geminiLLM(key, process.env.GEMINI_MODEL)) };
+    const out = await chat(history, message, llm);
+    console.log("copilot calls", JSON.stringify(llm.log));
+    return { status: 200, body: { ...out, gemini_calls: llm.log } };
   } catch (e) {
-    return { status: 502, body: { error: String(e.message || e) } };
+    console.log("copilot calls", JSON.stringify(llm.log));
+    return { status: 502, body: { error: String(e.message || e), gemini_calls: llm.log } };
   }
 }
 
